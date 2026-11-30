@@ -1,64 +1,105 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8"%>
+<%@ page import="estacionamiento.domain.Usuario" %>
+<%@ page import="estacionamiento.domain.RolesUsuario" %>
+<%
+    Usuario uTerminal = (Usuario) session.getAttribute("usuarioLogueado");
+    String rutaVolver = (uTerminal != null && uTerminal.getRol() == RolesUsuario.ENCARGADO)
+                        ? request.getContextPath() + "/panel-encargado"
+                        : request.getContextPath() + "/dashboard-oficina";
+%>
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <title>Terminal de Control - MR Estacionamiento</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tótem Autoservicio Nocturno - MR Estacionamiento</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
     <style>
-        body { background-color: #e9ecef; }
-        .terminal-card { max-width: 650px; margin: 10vh auto; }
-        #lectorQR { letter-spacing: 2px; }
-        #lectorQR:focus { box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25); border-color: #0d6efd; }
-        
-        /* Ajustes para hacer el switch más grande y fácil de tocar en tablets */
-        .form-check-input { width: 4em !important; height: 2em !important; cursor: pointer; }
-        .modo-activo { color: #0d6efd !important; font-weight: 800 !important; }
-        .modo-inactivo { color: #adb5bd !important; font-weight: 500 !important; }
+        body {
+            background: linear-gradient(135deg, #0b192c 0%, #102a4c 60%, #163a66 100%);
+            min-height: 100vh;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        }
+        .terminal-card {
+            max-width: 680px;
+            margin: 4vh auto;
+        }
+        #lectorQR {
+            letter-spacing: 2px;
+        }
+        #lectorQR:focus {
+            box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);
+            border-color: #0d6efd;
+        }
+        .form-check-input {
+            width: 4em !important;
+            height: 2em !important;
+            cursor: pointer;
+        }
+        .modo-activo {
+            color: #0d6efd !important;
+            font-weight: 800 !important;
+        }
+        .modo-inactivo {
+            color: #adb5bd !important;
+            font-weight: 500 !important;
+        }
     </style>
 </head>
-<body>
+<body class="d-flex flex-column justify-content-center py-3 px-3">
 
     <div class="container terminal-card">
         <div class="card border-0 shadow-lg rounded-4 overflow-hidden">
-            
-            <div class="card-header bg-dark text-white text-center py-4">
+
+            <div class="card-header bg-dark text-white py-4 px-4 position-relative text-center">
+                <a href="<%= rutaVolver %>" class="btn btn-outline-light btn-sm position-absolute top-0 start-0 m-3 opacity-75" title="Salir del modo tótem">
+                    <i class="bi bi-arrow-left me-1"></i>Panel
+                </a>
+                <span class="badge rounded-pill bg-info bg-opacity-25 text-info border border-info border-opacity-50 mb-2 px-3 py-1">
+                    <i class="bi bi-moon-stars-fill me-1"></i>Guardia Nocturna · Autoservicio 24 hs
+                </span>
                 <h3 class="mb-1 fw-bold"><i class="bi bi-upc-scan me-2"></i>Control de Accesos</h3>
-                <span class="text-white-50 small text-uppercase tracking-wide">Terminal Operador</span>
+                <span class="text-white-50 small">Escaneá tu Pase QR · Cobro digital automático con Mercado Pago</span>
             </div>
-            
-            <div class="card-body p-5 text-center">
-                
+
+            <div class="card-body p-4 p-md-5 text-center bg-white">
+
                 <!-- SELECTOR DE MODO: ENTRADA / SALIDA -->
-                <div class="d-flex justify-content-center align-items-center mb-5 bg-light py-3 rounded-4 border">
-                    <span class="fs-5 modo-activo me-3" id="labelEntrada">INGRESO</span>
-                    
+                <div class="d-flex justify-content-center align-items-center mb-4 bg-light py-3 rounded-4 border">
+                    <span class="fs-5 modo-activo me-3" id="labelEntrada">
+                        <i class="bi bi-box-arrow-in-right me-1"></i>INGRESO
+                    </span>
+
                     <div class="form-check form-switch m-0 p-0 d-flex align-items-center">
                         <input class="form-check-input mx-3 mt-0" type="checkbox" role="switch" id="switchModo">
                     </div>
-                    
-                    <span class="fs-5 modo-inactivo ms-3" id="labelSalida">SALIDA</span>
+
+                    <span class="fs-5 modo-inactivo ms-3" id="labelSalida">
+                        <i class="bi bi-box-arrow-right me-1"></i>SALIDA
+                    </span>
                 </div>
-                
+
                 <!-- Switch Secundario - Solo visible en Salida -->
-				<div class="d-flex justify-content-center mb-4 d-none" id="contenedorSalidaTemporal">
-				    <div class="form-check">
-				        <input class="form-check-input border-secondary" type="checkbox" id="checkSalidaTemporal">
-				        <label class="form-check-label text-secondary fw-bold" for="checkSalidaTemporal">
-				            <i class="bi bi-arrow-repeat me-1"></i> Es una salida temporal (Vuelve luego)
-				        </label>
-				    </div>
-				</div>
-                
+                <div class="d-flex justify-content-center mb-4 d-none" id="contenedorSalidaTemporal">
+                    <div class="form-check d-flex align-items-center gap-2">
+                        <input class="form-check-input border-secondary m-0" type="checkbox" id="checkSalidaTemporal" style="width: 1.4em !important; height: 1.4em !important;">
+                        <label class="form-check-label text-secondary fw-bold" for="checkSalidaTemporal">
+                            <i class="bi bi-arrow-repeat me-1"></i>Salida temporal (vuelvo más tarde - Estadías 12/24h)
+                        </label>
+                    </div>
+                </div>
+
                 <!-- Input del Lector QR -->
-                <input type="text" id="lectorQR" class="form-control form-control-lg text-center mx-auto shadow-sm" 
-                       placeholder="[ Esperando escaneo QR... ]" autofocus autocomplete="off" style="max-width: 400px;">
-                
-                <div id="resultadoEscaneo" class="mt-5" style="min-height: 120px;">
-                    <div class="text-muted opacity-50">
+                <input type="text" id="lectorQR" class="form-control form-control-lg text-center mx-auto shadow-sm font-monospace"
+                       placeholder="[ Esperando escaneo QR... ]" autofocus autocomplete="off" style="max-width: 460px;">
+
+                <!-- Área dinámica de resultado / QR de pago -->
+                <div id="resultadoEscaneo" class="mt-4 pt-2" style="min-height: 150px;">
+                    <div class="text-muted opacity-50 py-3">
                         <i class="bi bi-shield-lock" style="font-size: 3rem;"></i>
-                        <p class="mt-2 small">Sistema en espera</p>
+                        <p class="mt-2 small mb-0">Terminal en espera. Acercá tu código QR al lector.</p>
                     </div>
                 </div>
             </div>
@@ -66,124 +107,224 @@
     </div>
 
     <script>
+        const CONTEXT_PATH = '<%= request.getContextPath() %>';
         const switchModo = document.getElementById('switchModo');
-        const contenedorSalidaTemporal = document.getElementById("contenedorSalidaTemporal");
+        const contenedorSalidaTemporal = document.getElementById('contenedorSalidaTemporal');
         const labelEntrada = document.getElementById('labelEntrada');
         const labelSalida = document.getElementById('labelSalida');
-        
+        const lectorQR = document.getElementById('lectorQR');
+        const resultadoDiv = document.getElementById('resultadoEscaneo');
+
+        let intervaloPollingMP = null;
+        let timeoutResetTotem = null;
+
+        function limpiarTimers() {
+            if (intervaloPollingMP) {
+                clearInterval(intervaloPollingMP);
+                intervaloPollingMP = null;
+            }
+            if (timeoutResetTotem) {
+                clearTimeout(timeoutResetTotem);
+                timeoutResetTotem = null;
+            }
+        }
+
+        function resetearTotem() {
+            limpiarTimers();
+            lectorQR.disabled = false;
+            lectorQR.value = '';
+            switchModo.disabled = false;
+            resultadoDiv.innerHTML =
+                '<div class="text-muted opacity-50 py-3">' +
+                    '<i class="bi bi-shield-lock" style="font-size: 3rem;"></i>' +
+                    '<p class="mt-2 small mb-0">Terminal en espera. Acercá tu código QR al lector.</p>' +
+                '</div>';
+            lectorQR.focus();
+        }
+
         // Cambio visual de colores al tocar el Switch
-        switchModo.addEventListener('change', function() {
+        switchModo.addEventListener('change', function () {
             if (this.checked) {
-                // Modo Salida
                 labelSalida.classList.replace('modo-inactivo', 'modo-activo');
                 labelEntrada.classList.replace('modo-activo', 'modo-inactivo');
-                contenedorSalidaTemporal.classList.remove("d-none");
+                contenedorSalidaTemporal.classList.remove('d-none');
             } else {
-                // Modo Entrada
-                contenedorSalidaTemporal.classList.add("d-none");
-                document.getElementById("checkSalidaTemporal").checked = false;
+                contenedorSalidaTemporal.classList.add('d-none');
+                document.getElementById('checkSalidaTemporal').checked = false;
                 labelEntrada.classList.replace('modo-inactivo', 'modo-activo');
                 labelSalida.classList.replace('modo-activo', 'modo-inactivo');
             }
-            // Devolver foco al input para que no deje de leer el lector USB
-            document.getElementById('lectorQR').focus();
+            lectorQR.focus();
         });
 
-     // Evento de lectura del QR
-        document.getElementById("lectorQR").addEventListener("change", function(e) {
-            let datosQR = e.target.value.split('|');
-            
-            // Verificamos tener los 4 datos: Patente | Usuario | TipoEstadia | FechaDesde
+        // Evento de lectura del QR (Enter o pérdida de foco del lector USB)
+        lectorQR.addEventListener('change', function (e) {
+            const valor = e.target.value.trim();
+            if (!valor) return;
+
+            const datosQR = valor.split('|');
             if (datosQR.length >= 4) {
-                let operacionSeleccionada = switchModo.checked ? 'SALIDA' : 'INGRESO';
-                
-                // Mapeamos los datos del array a variables claras
-                let patenteEscaneada = datosQR[0];
-                let usuarioEscaneado = datosQR[1];
-                let tipoEstadiaEscaneado = datosQR[2];
-                let fechaDesdeEscaneada = datosQR[3];
-                
-                // Llamamos a la API con los 4 datos correctamente
-                procesarBarrera(operacionSeleccionada, patenteEscaneada, usuarioEscaneado, tipoEstadiaEscaneado, fechaDesdeEscaneada);
+                const operacionSeleccionada = switchModo.checked ? 'SALIDA' : 'INGRESO';
+                procesarBarrera(
+                    operacionSeleccionada,
+                    datosQR[0].trim(),
+                    datosQR[1].trim(),
+                    datosQR[2].trim(),
+                    datosQR[3].trim()
+                );
             } else {
-                document.getElementById("resultadoEscaneo").innerHTML = 
-                    `<div class="alert alert-warning py-3"><i class="bi bi-exclamation-triangle-fill me-2"></i>QR inválido o incompleto.</div>`;
+                resultadoDiv.innerHTML =
+                    '<div class="alert alert-warning py-3 rounded-4">' +
+                        '<i class="bi bi-exclamation-triangle-fill me-2"></i>QR inválido o incompleto.' +
+                    '</div>';
             }
-            
-            e.target.value = "";
-            e.target.focus(); 
+
+            e.target.value = '';
+            if (!lectorQR.disabled) e.target.focus();
         });
 
-        // Modificamos la firma para que coincida exactamente
         function procesarBarrera(operacion, patente, usuario, tipoEstadia, fechaDesde) {
-        	
-            document.getElementById("resultadoEscaneo").innerHTML = 
-                `<div class="spinner-border text-primary" role="status"></div>
-                 <p class="mt-2 text-primary fw-bold">Procesando vehículo ${patente}...</p>`;
+            limpiarTimers();
 
-            let esTemporal = document.getElementById("checkSalidaTemporal").checked;
-            let esDefinitiva = !esTemporal; // Si NO es temporal, es definitiva
-            
-            fetch('<%= request.getContextPath() %>/api/control-barrera', {
+            resultadoDiv.innerHTML =
+                '<div class="py-3">' +
+                    '<div class="spinner-border text-primary" role="status"></div>' +
+                    '<p class="mt-2 text-primary fw-bold mb-0">Procesando vehículo ' + patente + '...</p>' +
+                '</div>';
+
+            const esTemporal = document.getElementById('checkSalidaTemporal').checked;
+            const esDefinitiva = !esTemporal;
+
+            fetch(CONTEXT_PATH + '/api/control-barrera', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
                 body: new URLSearchParams({
                     'operacion': operacion,
                     'patente': patente,
                     'numeroUsuario': usuario,
-                    'numeroTipoEstadia': tipoEstadia, // ¡Este era el que faltaba en el frontend!
+                    'numeroTipoEstadia': tipoEstadia,
                     'fechaDesde': fechaDesde,
                     'esDefinitiva': esDefinitiva
                 })
             })
-            .then(response => {
+            .then(function (response) {
                 const status = response.status;
-                return response.json().then(data => ({status, data}));
+                return response.json().then(function (data) { return { status: status, data: data }; });
             })
-            .then(res => {
-                const div = document.getElementById("resultadoEscaneo");
-                
+            .then(function (res) {
                 if (res.status === 200) {
-                	div.innerHTML = `
-                        <div class="alert alert-success border-success text-success p-4 rounded-4 shadow-sm">
-                            <i class="bi bi-check-circle-fill d-block mb-2" style="font-size: 2.5rem;"></i>
-                            <h4 class="fw-bold mb-1">ACCESO CONCEDIDO</h4>
-                            <p class="mb-0">` + res.data.mensaje + `</p>
-                        </div>`;
+                    mostrarAccesoConcedido(res.data.mensaje);
                 } else if (res.status === 402) {
-                    // Ahora el botón verde sabe exactamente quiénes son estas 4 variables
-                	div.innerHTML = `
-                        <div class="alert alert-danger border-danger p-4 rounded-4 shadow-sm">
-                            <i class="bi bi-exclamation-octagon-fill text-danger d-block mb-2" style="font-size: 2.5rem;"></i>
-                            <h4 class="fw-bold text-danger mb-2">PAGO REQUERIDO</h4>
-                            <div class="bg-white text-dark py-2 px-3 rounded-3 d-inline-block border border-danger mb-2">
-                                <span class="fw-bold fs-5">Monto a cobrar: $` + res.data.monto + `</span>
-                            </div>
-                            <p class="small mb-3 text-danger-emphasis">` + res.data.mensaje + `</p>
-                            <button class="btn btn-success btn-lg w-100 fw-bold shadow-sm" 
-                                onclick="procesarCobroManual('` + patente + `', '` + usuario + `', '` + tipoEstadia + `', '` + fechaDesde + `')">
-                            <i class="bi bi-cash-coin me-2"></i>COBRAR $` + res.data.monto + ` Y ABRIR BARRERA
-                        </button>
-                        </div>`;
+                    mostrarCobroMercadoPago(res.data, patente, usuario, tipoEstadia, fechaDesde);
                 } else {
-                	div.innerHTML = `
-                        <div class="alert alert-warning p-4 rounded-4 shadow-sm">
-                            <i class="bi bi-x-circle-fill d-block mb-2 text-warning" style="font-size: 2.5rem;"></i>
-                            <h5 class="fw-bold text-dark mb-0">Operación Denegada</h5>
-                            <p class="text-dark fw-bold mt-3 mb-0">` + (res.data.error || "Error desconocido en la validación.") + `</p>
-                        </div>`;
+                    lectorQR.disabled = false;
+                    switchModo.disabled = false;
+                    resultadoDiv.innerHTML =
+                        '<div class="alert alert-warning p-4 rounded-4 shadow-sm">' +
+                            '<i class="bi bi-x-circle-fill d-block mb-2 text-warning" style="font-size: 2.5rem;"></i>' +
+                            '<h5 class="fw-bold text-dark mb-1">Operación Denegada</h5>' +
+                            '<p class="text-dark fw-semibold mt-2 mb-0">' + (res.data.error || 'Error desconocido en la validación.') + '</p>' +
+                        '</div>';
+                    lectorQR.focus();
                 }
             })
-            .catch(error => {
-                document.getElementById("resultadoEscaneo").innerHTML = 
-                    `<div class="alert alert-dark">Error de conexión: ${error}</div>`;
+            .catch(function (error) {
+                lectorQR.disabled = false;
+                switchModo.disabled = false;
+                resultadoDiv.innerHTML =
+                    '<div class="alert alert-dark rounded-4">Error de conexión con la central: ' + error.message + '</div>';
             });
         }
 
-        // Función puente para el botón verde
-        function procesarCobroManual(patente, usuario, tipoEstadia, fechaDesde) {
-            procesarBarrera('COBRAR_MULTA', patente, usuario, tipoEstadia, fechaDesde);
+        function mostrarAccesoConcedido(mensaje) {
+            limpiarTimers();
+            lectorQR.disabled = false;
+            switchModo.disabled = false;
+
+            resultadoDiv.innerHTML =
+                '<div class="alert alert-success border-success text-success p-4 rounded-4 shadow-sm">' +
+                    '<i class="bi bi-check-circle-fill d-block mb-2" style="font-size: 2.8rem;"></i>' +
+                    '<h4 class="fw-bold mb-1">BARRERA ABIERTA</h4>' +
+                    '<p class="mb-2">' + mensaje + '</p>' +
+                    '<small class="text-muted">Volviendo a espera en unos segundos...</small>' +
+                '</div>';
+
+            lectorQR.focus();
+            timeoutResetTotem = setTimeout(resetearTotem, 5000);
+        }
+
+        function mostrarCobroMercadoPago(data, patente, usuario, tipoEstadia, fechaDesde) {
+            // Bloqueamos nuevos escaneos mientras el vehículo actual está pagando
+            lectorQR.disabled = true;
+            switchModo.disabled = true;
+
+            resultadoDiv.innerHTML =
+                '<div class="card border-danger border-2 rounded-4 shadow-sm overflow-hidden">' +
+                    '<div class="bg-danger text-white py-2 px-3 fw-bold">' +
+                        '<i class="bi bi-exclamation-octagon-fill me-2"></i>EXCEDENTE DE ESTADÍA · PAGO REQUERIDO' +
+                    '</div>' +
+                    '<div class="card-body p-4">' +
+                        '<p class="small text-muted mb-2">' + data.mensaje + '</p>' +
+                        '<div class="bg-light py-2 px-4 rounded-3 d-inline-block border mb-3">' +
+                            '<span class="text-muted small d-block">Total a abonar (' + patente + ')</span>' +
+                            '<span class="fw-bold fs-3 text-danger">$ ' + data.monto + '</span>' +
+                        '</div>' +
+                        '<div class="mb-3">' +
+                            '<div class="p-3 bg-white rounded-4 d-inline-block border shadow-sm">' +
+                                '<canvas id="canvasQrTotemMP"></canvas>' +
+                            '</div>' +
+                            '<div class="small text-muted mt-2">Escaneá con tu celular para pagar con <strong>Mercado Pago</strong></div>' +
+                        '</div>' +
+                        '<div id="estadoPollingTotem" class="alert alert-info py-2 px-3 small fw-semibold rounded-3 mb-3">' +
+                            '<span class="spinner-border spinner-border-sm me-2" role="status"></span>' +
+                            'Esperando acreditación automática para levantar la barrera...' +
+                        '</div>' +
+                        '<div class="d-flex justify-content-between align-items-center pt-2 border-top">' +
+                            '<a href="' + data.urlCheckout + '" target="_blank" rel="noopener" class="small text-decoration-none text-muted">' +
+                                '<i class="bi bi-box-arrow-up-right me-1"></i>Abrir enlace (Sandbox)' +
+                            '</a>' +
+                            '<button type="button" class="btn btn-outline-secondary btn-sm fw-semibold" onclick="resetearTotem()">' +
+                                '<i class="bi bi-x-circle me-1"></i>Cancelar' +
+                            '</button>' +
+                        '</div>' +
+                    '</div>' +
+                '</div>';
+
+            new QRious({
+                element: document.getElementById('canvasQrTotemMP'),
+                value: data.urlCheckout,
+                size: 210,
+                level: 'M'
+            });
+
+            iniciarPollingPagoTotem(data.idPago, patente, usuario, tipoEstadia, fechaDesde);
+        }
+
+        function iniciarPollingPagoTotem(idPago, patente, usuario, tipoEstadia, fechaDesde) {
+            limpiarTimers();
+
+            intervaloPollingMP = setInterval(function () {
+                fetch(CONTEXT_PATH + '/api/control-barrera?accion=verificarPago&idPago=' + encodeURIComponent(idPago))
+                    .then(function (r) { return r.json(); })
+                    .then(function (statusData) {
+                        if (statusData.estado === 'APROBADO') {
+                            limpiarTimers();
+                            const estadoEl = document.getElementById('estadoPollingTotem');
+                            if (estadoEl) {
+                                estadoEl.className = 'alert alert-success py-2 px-3 small fw-bold rounded-3 mb-3';
+                                estadoEl.innerHTML = '<i class="bi bi-check-circle-fill me-2"></i>¡Pago acreditado! Levantando barrera...';
+                            }
+                            setTimeout(function () {
+                                procesarBarrera('LIBERAR_POR_MP', patente, usuario, tipoEstadia, fechaDesde);
+                            }, 800);
+                        }
+                    })
+                    .catch(function (err) {
+                        console.error('Error en polling del tótem:', err);
+                    });
+            }, 3000);
         }
     </script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>
