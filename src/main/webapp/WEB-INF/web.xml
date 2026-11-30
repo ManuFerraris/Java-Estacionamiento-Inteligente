@@ -7,4 +7,14 @@
          
     <!-- metadata-complete="false" obliga a Tomcat a buscar las anotaciones @WebServlet en tus clases Java -->
     
+    <session-config>
+        <session-timeout>30</session-timeout>
+        <cookie-config>
+            <http-only>true</http-only>
+            <!-- No actives <secure>true</secure> si probás por HTTP en red local;
+                 en producción detrás de HTTPS (Clever Cloud) podés habilitarlo -->
+        </cookie-config>
+        <tracking-mode>COOKIE</tracking-mode>
+    </session-config>
+    
 </web-app> 

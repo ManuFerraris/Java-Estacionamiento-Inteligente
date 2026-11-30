@@ -79,6 +79,8 @@ public class UsuarioRepositoryMySQL implements UsuarioRepository{
     			usuarioExistente.setNombreUsuario(usuarioNuevosDatos.getNombreUsuario());
     			usuarioExistente.setContrasenia(usuarioNuevosDatos.getContrasenia());
     			usuarioExistente.setRol(usuarioNuevosDatos.getRol());
+    			usuarioExistente.setTokenRecuperacion(usuarioNuevosDatos.getTokenRecuperacion());
+    			usuarioExistente.setTokenExpiracion(usuarioNuevosDatos.getTokenExpiracion());
     			tx.commit();
         	}else {
         		throw new IllegalArgumentException("MySQL: No se encontro el usuario.");
@@ -155,6 +157,27 @@ public class UsuarioRepositoryMySQL implements UsuarioRepository{
         } finally {
             em.close();
         }
+	}
+
+	// Para recuperar la contrasenia
+	@Override
+	public Usuario buscarPorTokenRecuperacion(String token) {
+		
+		if(token == null || token.trim().isEmpty()) {
+			return null;
+		}
+		
+		EntityManager em = emf.createEntityManager();
+		try{
+			return em.createQuery("SELECT u FROM Usuario u WHERE u.tokenRecuperacion = :token", Usuario.class)
+					.setParameter("token", token.trim())
+					.getSingleResult();
+		} catch (jakarta.persistence.NoResultException e) {
+            return null;
+        } finally {
+            em.close();
+        }
+
 	}
 
 }
