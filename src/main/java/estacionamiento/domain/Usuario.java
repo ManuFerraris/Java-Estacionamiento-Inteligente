@@ -1,6 +1,7 @@
 package estacionamiento.domain;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import jakarta.persistence.Entity;
@@ -65,6 +66,12 @@ public class Usuario {
     
     @OneToMany(mappedBy = "usuario", targetEntity = AsignacionCochera.class)
     private List<AsignacionCochera> asignacionesCochera;
+    
+    @Column(name = "token_recuperacion", length = 100, nullable = true)
+    private String tokenRecuperacion;
+
+    @Column(name = "token_expiracion", nullable = true)
+    private LocalDateTime tokenExpiracion;
     
 	public Usuario() {
 	}
@@ -202,6 +209,22 @@ public class Usuario {
 
 	public void setAsignacionesCochera(List<AsignacionCochera> asignacionesCochera) {
 		this.asignacionesCochera = asignacionesCochera;
+	}
+
+	public String getTokenRecuperacion() {
+		return tokenRecuperacion;
+	}
+
+	public void setTokenRecuperacion(String tokenRecuperacion) {
+		this.tokenRecuperacion = tokenRecuperacion;
+	}
+
+	public LocalDateTime getTokenExpiracion() {
+		return tokenExpiracion;
+	}
+
+	public void setTokenExpiracion(LocalDateTime tokenExpiracion) {
+		this.tokenExpiracion = tokenExpiracion;
 	}
 
 }

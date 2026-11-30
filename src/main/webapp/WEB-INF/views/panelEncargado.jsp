@@ -16,6 +16,7 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
     <style>
         .box-lugar {
             transition: transform 0.15s ease, box-shadow 0.15s ease;
@@ -143,32 +144,61 @@
 
                     <!-- ALERTA ESPECIAL DE COBRO EN BARRERA (Solo aparece si alguien excedió el horario al salir) -->
                     <% if (reservaPendientePago != null) { %>
-                        <div class="card border-0 shadow rounded-4 mb-4 bg-warning bg-opacity-25 border-start border-warning border-5">
-                            <div class="card-body p-4">
-                                <h5 class="fw-bold text-dark mb-2">
-                                    <i class="bi bi-exclamation-octagon-fill text-danger me-1"></i>Barrera Retenida por Exceso
-                                </h5>
-                                <p class="small text-dark mb-2">
-                                    El vehículo <strong><%= reservaPendientePago.getPatenteVehiculo() %></strong> superó el tiempo de tolerancia.
-                                </p>
-                                <div class="bg-white p-3 rounded-3 mb-3 text-center border">
-                                    <span class="text-muted small d-block">Recargo / Saldo a cobrar ahora:</span>
-                                    <span class="fs-3 fw-bold text-danger">$ <%= montoPendientePago != null ? montoPendientePago : "0.00" %></span>
-                                </div>
-                                <form action="<%= request.getContextPath() %>/panel-encargado" method="POST" class="m-0">
-                                    <input type="hidden" name="accion" value="cobrarEfectivo">
-                                    <input type="hidden" name="codigoCochera" value="<%= cocheraActual.getCodigo() %>">
-                                    <input type="hidden" name="patente" value="<%= reservaPendientePago.getPatenteVehiculo() %>">
-                                    <input type="hidden" name="numeroUsuario" value="<%= reservaPendientePago.getNumeroUsuario() %>">
-                                    <input type="hidden" name="numeroTipoEstadia" value="<%= reservaPendientePago.getNumeroTipoEstadia() %>">
-                                    <input type="hidden" name="fechaDesde" value="<%= reservaPendientePago.getFechaDesde() %>">
-                                    <button type="submit" class="btn btn-success w-100 fw-bold py-2 shadow-sm">
-                                        <i class="bi bi-cash-coin me-2"></i>Confirmar Cobro y Abrir Barrera
-                                    </button>
-                                </form>
-                            </div>
-                        </div>
-                    <% } %>
+					    <div class="card border-0 shadow rounded-4 mb-4 bg-warning bg-opacity-25 border-start border-warning border-5">
+					        <div class="card-body p-4">
+					            <h5 class="fw-bold text-dark mb-2">
+					                <i class="bi bi-exclamation-octagon-fill text-danger me-1"></i>Barrera Retenida por Exceso
+					            </h5>
+					            <p class="small text-dark mb-2">
+					                El vehículo <strong><%= reservaPendientePago.getPatenteVehiculo() %></strong> superó el tiempo de tolerancia.
+					            </p>
+					            <div class="bg-white p-3 rounded-3 mb-3 text-center border">
+					                <span class="text-muted small d-block">Recargo / Saldo a cobrar ahora:</span>
+					                <span class="fs-3 fw-bold text-danger">$ <%= montoPendientePago != null ? montoPendientePago : "0.00" %></span>
+					            </div>
+					
+					            <!-- Opción 1: Cobro presencial (Efectivo o Transferencia) -->
+					            <form action="<%= request.getContextPath() %>/panel-encargado" method="POST" class="mb-2">
+					                <input type="hidden" name="accion" value="cobrarEfectivo">
+					                <input type="hidden" name="codigoCochera" value="<%= cocheraActual.getCodigo() %>">
+					                <input type="hidden" name="patente" value="<%= reservaPendientePago.getPatenteVehiculo() %>">
+					                <input type="hidden" name="numeroUsuario" value="<%= reservaPendientePago.getNumeroUsuario() %>">
+					                <input type="hidden" name="numeroTipoEstadia" value="<%= reservaPendientePago.getNumeroTipoEstadia() %>">
+					                <input type="hidden" name="fechaDesde" value="<%= reservaPendientePago.getFechaDesde() %>">
+					
+					                <div class="mb-2">
+					                    <select class="form-select form-select-sm fw-semibold" name="tipoPago">
+					                        <option value="EFECTIVO">Efectivo en cabina</option>
+					                        <option value="TRANSFERENCIA">Transferencia bancaria</option>
+					                    </select>
+					                </div>
+					
+					                <button type="submit" class="btn btn-success w-100 fw-bold py-2 shadow-sm">
+					                    <i class="bi bi-cash-coin me-2"></i>Confirmar Cobro Manual y Abrir
+					                </button>
+					            </form>
+					
+					            <!-- Opción 2: Cobro digital con QR de Mercado Pago -->
+					            <button type="button"
+					                    id="btnCobrarMP"
+					                    class="btn w-100 fw-bold py-2 shadow-sm text-white"
+					                    style="background-color: #009ee3;"
+					                    onclick="iniciarCobroMP()">
+					                <i class="bi bi-qr-code me-2"></i>Cobrar con QR (Mercado Pago)
+					            </button>
+					
+					            <!-- Formulario oculto que dispara la apertura automática apenas acredita el Webhook -->
+					            <form action="<%= request.getContextPath() %>/panel-encargado" method="POST" id="formLiberarMP" class="d-none">
+					                <input type="hidden" name="accion" value="liberarPorMP">
+					                <input type="hidden" name="codigoCochera" value="<%= cocheraActual.getCodigo() %>">
+					                <input type="hidden" name="patente" id="mpPatente" value="<%= reservaPendientePago.getPatenteVehiculo() %>">
+					                <input type="hidden" name="numeroUsuario" id="mpUsuario" value="<%= reservaPendientePago.getNumeroUsuario() %>">
+					                <input type="hidden" name="numeroTipoEstadia" id="mpTipoEstadia" value="<%= reservaPendientePago.getNumeroTipoEstadia() %>">
+					                <input type="hidden" name="fechaDesde" id="mpFechaDesde" value="<%= reservaPendientePago.getFechaDesde() %>">
+					            </form>
+					        </div>
+					    </div>
+					<% } %>
 
                     <!-- 1. TARJETA LECTOR DE PASE QR / TERMINAL DE BARRERA -->
                     <div class="card border-0 shadow-sm rounded-4 mb-4">
@@ -468,6 +498,89 @@
     </div>
 
     <script>
+	    let intervaloPollingMP = null;
+	
+	    function detenerPollingMP() {
+	        if (intervaloPollingMP) {
+	            clearInterval(intervaloPollingMP);
+	            intervaloPollingMP = null;
+	        }
+	    }
+	
+	    async function iniciarCobroMP() {
+	        const btn = document.getElementById('btnCobrarMP');
+	        btn.disabled = true;
+	        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Generando QR...';
+	
+	        try {
+	            const params = new URLSearchParams();
+	            params.append('accion', 'generarQrMP');
+	            params.append('patente', document.getElementById('mpPatente').value);
+	            params.append('numeroUsuario', document.getElementById('mpUsuario').value);
+	            params.append('numeroTipoEstadia', document.getElementById('mpTipoEstadia').value);
+	            params.append('fechaDesde', document.getElementById('mpFechaDesde').value);
+	
+	            const resp = await fetch('<%= request.getContextPath() %>/panel-encargado', {
+	                method: 'POST',
+	                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+	                body: params.toString()
+	            });
+	
+	            const data = await resp.json();
+	            if (!resp.ok || !data.ok) {
+	                throw new Error(data.error || 'No se pudo generar el QR de pago.');
+	            }
+	
+	            // 1. Dibujamos el QR con la URL de Checkout Pro
+	            new QRious({
+	                element: document.getElementById('canvasQrMP'),
+	                value: data.urlCheckout,
+	                size: 230,
+	                level: 'M'
+	            });
+	            document.getElementById('linkCheckoutMP').href = data.urlCheckout;
+	
+	            // 2. Reseteamos el cartel de estado y abrimos el modal
+	            const estadoDiv = document.getElementById('estadoCobroMP');
+	            estadoDiv.className = 'alert alert-info py-2 px-3 small fw-semibold rounded-3 mb-3';
+	            estadoDiv.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status"></span>Esperando acreditación de Mercado Pago...';
+	
+	            const modalEl = document.getElementById('modalCobroMP');
+	            const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+	            modal.show();
+	
+	            // Si el encargado cierra el modal (ej. el cliente decidió pagar en efectivo), cortamos el polling
+	            modalEl.addEventListener('hidden.bs.modal', detenerPollingMP, { once: true });
+	
+	            // 3. Iniciamos el polling cada 3 segundos contra el backend
+	            detenerPollingMP();
+	            intervaloPollingMP = setInterval(async () => {
+	                try {
+	                    const check = await fetch('<%= request.getContextPath() %>/panel-encargado?accion=verificarPagoMP&idPago=' + data.idPago);
+	                    const statusData = await check.json();
+	
+	                    if (statusData.estado === 'APROBADO') {
+	                        detenerPollingMP();
+	                        estadoDiv.className = 'alert alert-success py-2 px-3 small fw-bold rounded-3 mb-3';
+	                        estadoDiv.innerHTML = '<i class="bi bi-check-circle-fill me-2"></i>¡Pago acreditado! Abriendo barrera...';
+	
+	                        setTimeout(() => {
+	                            document.getElementById('formLiberarMP').submit();
+	                        }, 900);
+	                    }
+	                } catch (err) {
+	                    console.error('Error consultando estado del pago:', err);
+	                }
+	            }, 3000);
+	
+	        } catch (err) {
+	            Swal.fire({ icon: 'error', title: 'Error con Mercado Pago', text: err.message });
+	        } finally {
+	            btn.disabled = false;
+	            btn.innerHTML = '<i class="bi bi-qr-code me-2"></i>Cobrar con QR (Mercado Pago)';
+	        }
+	    }
+    
         function toggleOpcionesSalida() {
             const acc = document.getElementById('selectAccionBarrera').value;
             const divSalida = document.getElementById('divTipoSalida');
@@ -537,6 +650,43 @@
             Swal.fire({ icon: 'success', title: 'Operación Exitosa', text: `<%= exito %>`, confirmButtonColor: '#198754' });
         <% } %>
     </script>
+    
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <!-- Modal QR de Cobro con Mercado Pago en Barrera -->
+	<div class="modal fade" id="modalCobroMP" data-bs-backdrop="static" tabindex="-1" aria-hidden="true">
+	    <div class="modal-dialog modal-dialog-centered">
+	        <div class="modal-content rounded-4 shadow border-0">
+	            <div class="modal-header border-0 pb-0">
+	                <h5 class="modal-title fw-bold text-dark">
+	                    <i class="bi bi-qr-code-scan me-2" style="color: #009ee3;"></i>Cobro con Mercado Pago
+	                </h5>
+	                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+	            </div>
+	            <div class="modal-body text-center px-4 pb-4">
+	                <p class="text-muted small mb-3">
+	                    Mostrá este código al conductor para abonar el excedente. La barrera se abrirá automáticamente al acreditarse.
+	                </p>
+	
+	                <div class="p-3 bg-light rounded-4 d-inline-block border mb-3">
+	                    <canvas id="canvasQrMP"></canvas>
+	                </div>
+	
+	                <!-- Estado en tiempo real -->
+	                <div id="estadoCobroMP" class="alert alert-info py-2 px-3 small fw-semibold rounded-3 mb-3">
+	                    <span class="spinner-border spinner-border-sm me-2" role="status"></span>
+	                    Esperando acreditación de Mercado Pago...
+	                </div>
+	
+	                <!-- Útil para probar/demostrar en modo Sandbox desde una ventana de incógnito -->
+	                <div class="small">
+	                    <a id="linkCheckoutMP" href="#" target="_blank" rel="noopener" class="text-decoration-none text-muted">
+	                        <i class="bi bi-box-arrow-up-right me-1"></i>Abrir enlace de pago (prueba Sandbox)
+	                    </a>
+	                </div>
+	            </div>
+	        </div>
+	    </div>
+	</div>
 </body>
 </html>

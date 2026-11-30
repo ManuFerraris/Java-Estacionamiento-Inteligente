@@ -280,6 +280,12 @@
                         </button>
 
                         <hr class="my-4 text-muted opacity-25">
+                        
+                        <div class="text-center mt-3">
+						    <a href="<%= request.getContextPath() %>/recuperar-clave" class="small text-decoration-none">
+						        ¿Olvidaste tu contraseña?
+						    </a>
+						</div>
 
                         <div class="text-center fs-6">
                             <span class="text-muted">¿Todavía no tenés una cuenta?</span>

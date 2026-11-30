@@ -9,14 +9,24 @@ import estacionamiento.domain.Reserva;
 import estacionamiento.domain.RolesUsuario;
 import estacionamiento.domain.Usuario;
 import estacionamiento.repository.UsuarioRepository;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.UUID;
 
 public class UsuarioService {
 
 	private final UsuarioRepository usuarioRepository;
+	private final NotificacionService notificacionService;
+	private static final ZoneId ZONA_AR = ZoneId.of("America/Argentina/Buenos_Aires");
 	
 	public UsuarioService(UsuarioRepository usuarioRepository) {
-		this.usuarioRepository = usuarioRepository;
+		this(usuarioRepository, new NotificacionService());
 	} 
+	
+	public UsuarioService(UsuarioRepository usuarioRepository, NotificacionService notificacionService) {
+	    this.usuarioRepository = usuarioRepository;
+	    this.notificacionService = notificacionService;
+	}
 	
 	public void registrarUsuario(Usuario nuevoUsuario) {
 		if (nuevoUsuario == null) {
@@ -24,9 +34,18 @@ public class UsuarioService {
         }
 
         // Validar datos personales obligatorios
-        if (esNuloOBlanco(nuevoUsuario.getNombre()) || esNuloOBlanco(nuevoUsuario.getApellido())) {
-            throw new IllegalArgumentException("El nombre y el apellido son obligatorios.");
-        }
+		if (esNuloOBlanco(nuevoUsuario.getNombre()) || esNuloOBlanco(nuevoUsuario.getApellido())) {
+		    throw new IllegalArgumentException("El nombre y el apellido son obligatorios.");
+		}
+
+		// Validar credenciales de acceso
+		if (esNuloOBlanco(nuevoUsuario.getNombreUsuario())) {
+		    throw new IllegalArgumentException("El nombre de usuario es obligatorio.");
+		}
+
+		if (usuarioRepository.buscarPorNombreUsuario(nuevoUsuario.getNombreUsuario()) != null) {
+		    throw new IllegalArgumentException("El nombre de usuario ya se encuentra registrado.");
+		}
         
         if (esNuloOBlanco(nuevoUsuario.getDireccion())) {
             throw new IllegalArgumentException("La dirección es obligatoria.");
@@ -51,11 +70,6 @@ public class UsuarioService {
         	if (!nuevoUsuario.getMailRecuperacion().contains("@")) {
         		throw new IllegalArgumentException("El correo de recuperación proporcionado no es válido.");
         	}
-        }
-
-        // Validar credenciales de acceso
-        if (esNuloOBlanco(nuevoUsuario.getNombreUsuario())) {
-            throw new IllegalArgumentException("El nombre de usuario es obligatorio.");
         }
         
         if (esNuloOBlanco(nuevoUsuario.getContrasenia()) || nuevoUsuario.getContrasenia().length() < 6) {
@@ -92,9 +106,9 @@ public class UsuarioService {
 	}
 	
 	public Usuario buscarPorNumero(Integer numero) {
-		if (numero <= 0) {
-            throw new IllegalArgumentException("El numero de búsqueda debe ser válido.");
-        }
+		if (numero == null || numero <= 0) {
+		    throw new IllegalArgumentException("El numero de búsqueda debe ser válido.");
+		}
 		Usuario usuario = usuarioRepository.buscarPorNumero(numero);
 		if(usuario == null) {
 			throw new IllegalArgumentException("No se encontró ningun usuario con el numero " + numero + ".");
@@ -103,23 +117,15 @@ public class UsuarioService {
 	}
 	
 	public void darDeBaja(Integer numero) throws Exception {
-		Usuario usuario = buscarPorNumero(numero);
-		if(usuario != null) {
-			usuario.setFechaBaja(LocalDate.now());
-			usuarioRepository.actualizar(numero, usuario);
-		}else {
-			throw new Exception("El usuario a dar de baja no existe.");
-		}
+	    Usuario usuario = buscarPorNumero(numero);
+	    usuario.setFechaBaja(LocalDate.now());
+	    usuarioRepository.actualizar(numero, usuario);
 	}
 	
 	public void darDeAltaPostBaja(Integer numero) throws Exception {
-		Usuario usuario = buscarPorNumero(numero);
-		if(usuario != null) {
-			usuario.setFechaBaja(null);
-			usuarioRepository.actualizar(numero, usuario);
-		}else {
-			throw new Exception("El usuario a volver a dar de alta no existe.");
-		}
+	    Usuario usuario = buscarPorNumero(numero);
+	    usuario.setFechaBaja(null);
+	    usuarioRepository.actualizar(numero, usuario);
 	}
 	
 	public void actualizar(Integer numero, Usuario usuarioAActualizar) {
@@ -175,6 +181,11 @@ public class UsuarioService {
 	    if (esNuloOBlanco(usuarioAActualizar.getNombreUsuario())) {
 	        throw new IllegalArgumentException("El nombre de usuario es obligatorio.");
 	    }
+	    Usuario usuarioExistenteConNombre = usuarioRepository.buscarPorNombreUsuario(usuarioAActualizar.getNombreUsuario());
+
+	    if (usuarioExistenteConNombre != null && !usuarioExistenteConNombre.getNumero().equals(numero)) {
+	        throw new IllegalArgumentException("El nombre de usuario ya se encuentra registrado.");
+	    }
 	    
 	    usuarioRepository.actualizar(numero, usuarioAActualizar);
 	    System.out.println("Servicio: Usuario " + usuarioAActualizar.getNumero() + " validado y actualizado con éxito.");
@@ -189,9 +200,10 @@ public class UsuarioService {
         Usuario usuario = usuarioRepository.buscarPorNombreUsuario(nombreUsuario);
         
         // Si el usuario no existe o la contraseña encriptada no coincide con la plana
-        if (usuario == null || !BCrypt.checkpw(contraseniaPlana, usuario.getContrasenia())) {
-            throw new IllegalArgumentException("Credenciales incorrectas o usuario inactivo.");
-        }
+        if (usuario == null || usuario.getFechaBaja() != null ||
+        	    !BCrypt.checkpw(contraseniaPlana, usuario.getContrasenia())) {
+        	    throw new IllegalArgumentException("Credenciales incorrectas o usuario inactivo.");
+        	}
 
         System.out.println("Servicio: Login exitoso para el usuario " + usuario.getNombreUsuario());
         return usuario;
@@ -214,11 +226,86 @@ public class UsuarioService {
 
 	// Metodo secundario o de ayuda para obtener las reservas pero desde el usuario (no lo usaos por ahora).
 	public List<Reserva> obtenerMisReservas(Integer idUsuario) throws Exception {
-		Usuario usuarioRefrescado = usuarioRepository.buscarUsuarioConReservas(idUsuario);
-		return usuarioRefrescado.getReservas();
+	    Usuario usuarioRefrescado = usuarioRepository.buscarUsuarioConReservas(idUsuario);
+
+	    if (usuarioRefrescado == null) {
+	        throw new IllegalArgumentException("No se encontró el usuario.");
+	    }
+
+	    return usuarioRefrescado.getReservas();
 	}
 	
 	public boolean existeUsuario(String nombreUsuario) throws Exception {
+	    if (esNuloOBlanco(nombreUsuario)) {
+	        return false;
+	    }
+
 	    Usuario u = usuarioRepository.buscarPorNombreUsuario(nombreUsuario);
 	    return u != null;
-	}}
+	}
+	
+	public void solicitarRecuperacionContrasenia(String mail, String urlBase) {
+	    if (esNuloOBlanco(mail) || !mail.contains("@")) {
+	        throw new IllegalArgumentException("Ingresá un correo electrónico válido.");
+	    }
+
+	    Usuario usuario = usuarioRepository.buscarPorMail(mail.trim());
+
+	    if (usuario == null || usuario.getFechaBaja() != null) {
+	    	return; // No devuelvo nada para no dar pistas
+	    	//throw new IllegalArgumentException("Ups, algo no salio como debia ;(");
+	    }
+
+	    String token = UUID.randomUUID().toString();
+	    LocalDateTime expiracion = LocalDateTime.now(ZONA_AR).plusMinutes(15);
+
+	    usuario.setTokenRecuperacion(token);
+	    usuario.setTokenExpiracion(expiracion);
+	    usuarioRepository.actualizar(usuario.getNumero() , usuario);
+
+	    String enlace = urlBase + "/restablecer-clave?token=" + token;
+	    notificacionService.enviarRecuperacionContrasenia(usuario, enlace);
+	}
+
+	public boolean esTokenRecuperacionValido(String token) {
+	    if (esNuloOBlanco(token)) {
+	        return false;
+	    }
+	    Usuario usuario = usuarioRepository.buscarPorTokenRecuperacion(token.trim());
+	    if (usuario == null || usuario.getFechaBaja() != null || usuario.getTokenExpiracion() == null) {
+	        return false;
+	    }
+	    return !LocalDateTime.now(ZONA_AR).isAfter(usuario.getTokenExpiracion());
+	}
+
+	public void restablecerContrasenia(String token, String nuevaContrasenia, String confirmarContrasenia) {
+	    if (esNuloOBlanco(token)) {
+	        throw new IllegalArgumentException("El enlace de recuperación es inválido.");
+	    }
+
+	    Usuario usuario = usuarioRepository.buscarPorTokenRecuperacion(token.trim());
+	    LocalDateTime ahora = LocalDateTime.now(ZONA_AR);
+
+	    if (usuario == null || usuario.getFechaBaja() != null
+	            || usuario.getTokenExpiracion() == null
+	            || ahora.isAfter(usuario.getTokenExpiracion())) {
+	        throw new IllegalArgumentException("El enlace de recuperación expiró o ya fue utilizado. Solicitá uno nuevo.");
+	    }
+
+	    if (esNuloOBlanco(nuevaContrasenia) || nuevaContrasenia.length() < 6) {
+	        throw new IllegalArgumentException("La nueva contraseña debe tener al menos 6 caracteres.");
+	    }
+
+	    if (!nuevaContrasenia.equals(confirmarContrasenia)) {
+	        throw new IllegalArgumentException("Las contraseñas ingresadas no coinciden.");
+	    }
+
+	    // Hasheamos y desaparecemos el token (un solo uso)
+	    String hash = BCrypt.hashpw(nuevaContrasenia, BCrypt.gensalt());
+	    usuario.setContrasenia(hash);
+	    usuario.setTokenRecuperacion(null);
+	    usuario.setTokenExpiracion(null);
+
+	    usuarioRepository.actualizar(usuario.getNumero(), usuario);
+	}
+}

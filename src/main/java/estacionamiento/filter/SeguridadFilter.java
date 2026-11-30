@@ -26,95 +26,92 @@ public class SeguridadFilter implements Filter {
 	
 	@Override
 	public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
-			throws IOException, ServletException {
-		
-		HttpServletRequest req = (HttpServletRequest) request;
-        HttpServletResponse res = (HttpServletResponse) response;
-        
-        // Obtenemos la URI relativa para saber a dónde quiere ir el usuario
-        String uri = req.getRequestURI();
-        String contextPath = req.getContextPath();
-        String path = uri.substring(contextPath.length());
+	        throws IOException, ServletException {
 
-        // Validacion para el Webhook y el tunel entre Mi PC, Ngrok y MP.
-        if (uri.contains("/api/webhook-mp") || uri.contains("/login")) {
-            chain.doFilter(request, response);
-            return; // Cortamos com la ejecución del filtro acá
-        }
-        
-        // 1. Dejamos pasar recursos estáticos de diseño sin preguntar
-        if (path.startsWith("/assets") || path.startsWith("/css") || path.startsWith("/js") || path.contains(".css")) {
-            chain.doFilter(request, response);
-            return;
-        }
+	    HttpServletRequest req = (HttpServletRequest) request;
+	    HttpServletResponse res = (HttpServletResponse) response;
 
-        // 2. Definimos las rutas públicas (Login, Registro, y la raíz)
-        if (path.equals("/login") || path.equals("/registro") || path.equals("/") || path.equals("/logout")) {
-            chain.doFilter(request, response);
-            return;
-        }
+	    String uri = req.getRequestURI();
+	    String contextPath = req.getContextPath();
+	    String path = uri.substring(contextPath.length());
 
-        // 3. A partir de aquí, la ruta es privada. Buscamos la sesión.
-        // false: si no hay sesión, no creamos una nueva
-        HttpSession session = req.getSession(false);
-        Usuario usuarioLogueado = (session != null) ? (Usuario) session.getAttribute("usuarioLogueado") : null;
+	    // Recursos estáticos sin validación
+	    if (path.startsWith("/assets") || path.startsWith("/css") || path.startsWith("/js")
+	            || path.endsWith(".css") || path.endsWith(".js") || path.endsWith(".png") || path.endsWith(".ico")) {
+	        chain.doFilter(request, response);
+	        return;
+	    }
 
-        // Si no está logueado, lo llevamos al login
-        if (usuarioLogueado == null) {
-            res.sendRedirect(contextPath + "/login");
-            return;
-        }
+	    // Rutas públicas (Webhook MP, Auth y Recuperación de clave)
+	    if (path.equals("/api/webhook-mp")
+	            || path.equals("/login")
+	            || path.equals("/registro")
+	            || path.equals("/recuperar-clave")
+	            || path.equals("/restablecer-clave")
+	            || path.equals("/")
+	            || path.equals("/logout")) {
+	        chain.doFilter(request, response);
+	        return;
+	    }
 
-        // 4. Si está logueado, evaluamos los permisos (Roles)
-        RolesUsuario rolUsuario = usuarioLogueado.getRol();
+	    // Validación de sesión para rutas privadas
+	    HttpSession session = req.getSession(false);
+	    Usuario usuarioLogueado = (session != null) ? (Usuario) session.getAttribute("usuarioLogueado") : null;
 
-        // Agrupamos las rutas de gestión administrativa de la municipalidad
-        boolean esRutaOficina = path.endsWith("-oficina") || 
-                                path.equals("/usuarios") || 
-                                path.equals("/suscripciones") || 
-                                path.equals("/tipos-plan");
+	    if (usuarioLogueado == null) {
+	        if (path.startsWith("/api/")) {
+	            res.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+	            res.setContentType("application/json");
+	            res.setCharacterEncoding("UTF-8");
+	            res.getWriter().write("{\"error\": \"Sesión expirada o no autorizada.\"}");
+	        } else {
+	            res.sendRedirect(contextPath + "/login");
+	        }
+	        return;
+	    }
 
-        // Agrupamos las rutas operativas de la cochera física
-        boolean esRutaEncargado = path.endsWith("-encargado");
+	    // Control de permisos por rol
+	    RolesUsuario rolUsuario = usuarioLogueado.getRol();
 
-        // Agrupamos las rutas exclusivas de la app del ciudadano
-        boolean esRutaCliente = path.endsWith("-user");
+	    boolean esRutaOficina = path.endsWith("-oficina")
+	            || path.equals("/usuarios")
+	            || path.equals("/suscripciones")
+	            || path.equals("/tipos-plan");
 
-        if (esRutaOficina) {
-            if (rolUsuario == RolesUsuario.ADMIN || rolUsuario == RolesUsuario.TRABAJADOR) {
-                chain.doFilter(request, response);
-            } else {
-                res.sendError(HttpServletResponse.SC_FORBIDDEN, "No tienes permisos administrativos para acceder a esta área municipal.");
-            }
-            return;
-        }
+	    boolean esRutaEncargado = path.endsWith("-encargado")
+	            || path.equals("/terminal-barrera")
+	            || path.equals("/api/control-barrera");
 
-        if (esRutaEncargado) {
-            // Permitimos al ENCARGADO operar su cochera (y al ADMIN por si necesita supervisar)
-            if (rolUsuario == RolesUsuario.ENCARGADO || rolUsuario == RolesUsuario.ADMIN) {
-                chain.doFilter(request, response);
-            } else {
-                res.sendError(HttpServletResponse.SC_FORBIDDEN, "Esta vista es exclusiva para los encargados operativos de cochera.");
-            }
-            return;
-        }
+	    boolean esRutaCliente = path.endsWith("-user");
 
-        if (esRutaCliente) {
-            if (rolUsuario == RolesUsuario.CLIENTE) {
-                chain.doFilter(request, response);
-            } else {
-                res.sendError(HttpServletResponse.SC_FORBIDDEN, "Esta vista es exclusiva para la aplicación de clientes.");
-            }
-            return;
-        }
+	    if (esRutaOficina) {
+	        if (rolUsuario == RolesUsuario.ADMIN || rolUsuario == RolesUsuario.TRABAJADOR) {
+	            chain.doFilter(request, response);
+	        } else {
+	            res.sendError(HttpServletResponse.SC_FORBIDDEN, "No tienes permisos administrativos para acceder a esta área municipal.");
+	        }
+	        return;
+	    }
 
-        // Si es una ruta común (ej. /logout o recursos compartidos), dejamos pasar
-        chain.doFilter(request, response);
+	    if (esRutaEncargado) {
+	        if (rolUsuario == RolesUsuario.ENCARGADO || rolUsuario == RolesUsuario.ADMIN) {
+	            chain.doFilter(request, response);
+	        } else {
+	            res.sendError(HttpServletResponse.SC_FORBIDDEN, "Esta vista es exclusiva para los encargados operativos de cochera.");
+	        }
+	        return;
+	    }
+
+	    if (esRutaCliente) {
+	        if (rolUsuario == RolesUsuario.CLIENTE) {
+	            chain.doFilter(request, response);
+	        } else {
+	            res.sendError(HttpServletResponse.SC_FORBIDDEN, "Esta vista es exclusiva para la aplicación de clientes.");
+	        }
+	        return;
+	    }
+
+	    chain.doFilter(request, response);
 	}
-	
-	@Override
-    public void destroy() {
-        // Limpieza de recursos al apagar el servidor
-    }
 
 }

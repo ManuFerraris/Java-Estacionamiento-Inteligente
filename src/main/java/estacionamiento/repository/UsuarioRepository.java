@@ -12,4 +12,5 @@ public interface UsuarioRepository {
     Usuario buscarPorNombreUsuario(String nombreUsuario);
     Usuario buscarUsuarioConReservas(Integer idUsuario);
     Usuario buscarPorMail(String mail);
+    Usuario buscarPorTokenRecuperacion(String token);
 }
