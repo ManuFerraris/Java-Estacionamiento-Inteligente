@@ -530,18 +530,34 @@
 	        <% } %>
 	        
 	        // FUNCIÓN PARA DIBUJAR EL QR
+	        let patenteQrActual = '';
 	        function generarPaseQR(patente, usuario, tipoEstadia, fechaDesde) {
+	        	patenteQrActual = patente;
 	            const cadenaQR = patente + "|" + usuario + "|" + tipoEstadia + "|" + fechaDesde;
 	
 	            new QRious({
 	                element: document.getElementById('canvasQR'),
 	                value: cadenaQR,
-	                size: 220,      
-	                level: 'H'      
+	                size: 240,      
+	                padding: 15, 
+	                background: 'white', 
+	                level: 'M'      
 	            });
 	
 	            const modal = new bootstrap.Modal(document.getElementById('modalQR'));
 	            modal.show();
+	        }
+	        
+	        function descargarPaseQR() {
+	            const canvas = document.getElementById('canvasQR');
+	            if (!canvas) return;
+
+	            const enlace = document.createElement('a');
+	            enlace.href = canvas.toDataURL('image/png');
+	            enlace.download = 'Pase-QR-' + (patenteQrActual || 'Reserva') + '.png';
+	            document.body.appendChild(enlace);
+	            enlace.click();
+	            document.body.removeChild(enlace);
 	        }
 	        
 	        function cancelarReserva(patente, idTipoEstadia, fechaDesde) {
@@ -564,24 +580,28 @@
 	                }
 	            });
 	        }
+	        
+	        
 	    </script>
 
 	<!-- Modal para el QR De entrada/salida/entradaParcial-->
 	<div class="modal fade" id="modalQR" tabindex="-1" aria-hidden="true">
-	    <div class="modal-dialog modal-dialog-centered modal-sm">
-	        <div class="modal-content rounded-4 shadow">
-	            <div class="modal-header border-0 pb-0">
-	                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-	            </div>
-	            <div class="modal-body text-center pb-4">
-	                <h5 class="fw-bold text-dark mb-3">Tu Pase de Acceso</h5>
-	                <!-- QRious dibuja el código dinámicamente -->
-	                <canvas id="canvasQR" class="mb-3 shadow-sm rounded-3 border p-2"></canvas>
-	                <p class="small text-muted mb-0">Acercá este código al lector de la barrera al ingresar y al salir.</p>
-	            </div>
-	        </div>
-	    </div>
-	</div>
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content rounded-4 shadow">
+            <div class="modal-header border-0 pb-0">
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body text-center pb-4">
+                <h5 class="fw-bold text-dark mb-3">Tu Pase de Acceso</h5>
+                <canvas id="canvasQR" class="mb-3 shadow-sm rounded-3 border p-2"></canvas>
+                <p class="small text-muted mb-3">Acercá este código al lector de la barrera al ingresar y al salir.</p>
+                <button type="button" class="btn btn-primary w-100 fw-semibold" onclick="descargarPaseQR()">
+                    <i class="bi bi-download me-1"></i>Descargar QR
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
 	<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 

@@ -4,6 +4,11 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.time.LocalDateTime;
 
+import estacionamiento.domain.EstadoPago;
+import estacionamiento.domain.Pago;
+import estacionamiento.domain.Reserva;
+import estacionamiento.domain.RolesUsuario;
+import estacionamiento.domain.Usuario;
 import estacionamiento.domain.claves.ReservaId;
 import estacionamiento.dto.SalidaDTO;
 import estacionamiento.repository.mysql.LugarRepositoryMySQL;
@@ -21,6 +26,7 @@ import estacionamiento.repository.mysql.VehiculoRepositoryMySQL;
 import estacionamiento.service.ReservaService;
 import estacionamiento.service.SuscripcionService;
 import estacionamiento.util.AppLogger;
+import estacionamiento.service.MercadoPagoService;
 import estacionamiento.service.NotificacionService;
 
 import jakarta.servlet.ServletException;
@@ -28,6 +34,7 @@ import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 
 @WebServlet("/api/control-barrera")
 public class ControlBarreraServlet extends HttpServlet {
@@ -68,12 +75,61 @@ public class ControlBarreraServlet extends HttpServlet {
             this.notiService
         );
     }
+    
+    private boolean tienePermisoTerminal(HttpServletRequest request) {
+        HttpSession session = request.getSession(false);
+        Usuario usuario = (session != null) ? (Usuario) session.getAttribute("usuarioLogueado") : null;
+        return usuario != null && (usuario.getRol() == RolesUsuario.ADMIN || usuario.getRol() == RolesUsuario.ENCARGADO);
+    }
+    
+    private String escaparJson(String texto) {
+        if (texto == null) return "";
+        return texto.replace("\\", "\\\\").replace("\"", "'").replace("\n", " ").replace("\r", "");
+    }
+    
+    @Override
+    protected void doGet(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
+        response.setContentType("application/json");
+        response.setCharacterEncoding("UTF-8");
+        PrintWriter out = response.getWriter();
+
+        if (!tienePermisoTerminal(request)) {
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            out.print("{\"error\": \"Terminal no autorizada. Inicie sesión con una cuenta de Encargado o Administrador.\"}");
+            out.flush();
+            return;
+        }
+
+        try {
+            if ("verificarPago".equals(request.getParameter("accion"))) {
+                int idPago = Integer.parseInt(request.getParameter("idPago"));
+                EstadoPago estado = reservaService.consultarEstadoPago(idPago);
+                response.setStatus(HttpServletResponse.SC_OK);
+                out.print("{\"estado\": \"" + estado.name() + "\"}");
+            } else {
+                response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                out.print("{\"error\": \"Acción GET no reconocida.\"}");
+            }
+        } catch (Exception e) {
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            out.print("{\"estado\": \"ERROR\", \"error\": \"" + escaparJson(e.getMessage()) + "\"}");
+        } finally {
+            out.flush();
+        }
+    }
 
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
         response.setContentType("application/json");
         response.setCharacterEncoding("UTF-8");
         PrintWriter out = response.getWriter();
+        
+        if (!tienePermisoTerminal(request)) {
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            out.print("{\"error\": \"Terminal no autorizada. Inicie sesión con una cuenta de Encargado o Administrador.\"}");
+            out.flush();
+            return;
+        }
         
         try {
             // Capturamos el nuevo parámetro que nos dice qué hacer
@@ -98,38 +154,56 @@ public class ControlBarreraServlet extends HttpServlet {
             if ("INGRESO".equals(operacion)) {
                 reservaService.registrarIngreso(idReserva);
                 response.setStatus(HttpServletResponse.SC_OK);
-                out.print("{\"accion\": \"ABRIR_BARRERA\", \"mensaje\": \"Ingreso autorizado. ¡Bienvenido!\"}");
-                
+                out.print("{\"accion\": \"ABRIR_BARRERA\", \"mensaje\": \"Ingreso autorizado para " + escaparJson(patente) + ". ¡Bienvenido!\"}");
+
             } else if ("SALIDA".equals(operacion)) {
-                // Evaluamos si puede salir (pasamos true porque el QR de la puerta final asume salida definitiva)
                 SalidaDTO resultado = reservaService.procesarIntentoSalida(idReserva, esDefinitiva);
-                
+
                 if (!resultado.isBarreraAbierta()) {
-                    response.setStatus(HttpServletResponse.SC_PAYMENT_REQUIRED); // HTTP 402
-                    out.print("{\"accion\": \"COBRAR\", \"monto\": " + resultado.getMontoDeuda() + ", \"mensaje\": \"" + resultado.getMensaje() + "\"}");
+                    // Obtenemos la deuda recién generada/pendiente y creamos el QR de Mercado Pago
+                    try {
+                        Reserva reserva = reservaService.obtenerReservaConDeudaPendiente(idReserva);
+                        Pago pagoPendiente = reserva.getPagoSaldo();
+
+                        MercadoPagoService mpService = new MercadoPagoService();
+                        String urlCheckout = mpService.crearPreferencia(
+                            "Excedente Nocturno - " + patente,
+                            pagoPendiente.getMonto(),
+                            pagoPendiente.getNumero(),
+                            reserva.getUsuario().getMail()
+                        );
+
+                        response.setStatus(HttpServletResponse.SC_PAYMENT_REQUIRED); // HTTP 402
+                        out.print("{\"accion\": \"COBRAR\""
+                                + ", \"monto\": " + pagoPendiente.getMonto()
+                                + ", \"idPago\": " + pagoPendiente.getNumero()
+                                + ", \"urlCheckout\": \"" + escaparJson(urlCheckout) + "\""
+                                + ", \"mensaje\": \"" + escaparJson(resultado.getMensaje()) + "\"}");
+                    } catch (Exception mpEx) {
+                        AppLogger.error("No se pudo generar el QR de Mercado Pago en tótem nocturno para " + patente, mpEx);
+                        response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
+                        out.print("{\"error\": \"Excedente detectado ($" + resultado.getMontoDeuda() + "), pero no se pudo conectar con Mercado Pago. Comuniqúese con la guardia remota.\"}");
+                    }
                 } else {
                     response.setStatus(HttpServletResponse.SC_OK);
-                    out.print("{\"accion\": \"ABRIR_BARRERA\", \"mensaje\": \"" + resultado.getMensaje() + "\"}");
+                    out.print("{\"accion\": \"ABRIR_BARRERA\", \"mensaje\": \"" + escaparJson(resultado.getMensaje()) + "\"}");
                 }
-                
-            } else if ("COBRAR_MULTA".equals(operacion)) {
-                // El municipal apretó el botón de cobro en efectivo
-                SalidaDTO resultado = reservaService.cobrarYLiberarBarrera(idReserva);
-                
+
+            } else if ("LIBERAR_POR_MP".equals(operacion)) {
+                // Valida en MySQL que el Webhook realmente haya acreditado el pago antes de levantar la barrera
+                SalidaDTO resultado = reservaService.liberarBarreraPorPagoMP(idReserva);
                 response.setStatus(HttpServletResponse.SC_OK);
-                out.print("{\"accion\": \"ABRIR_BARRERA\", \"mensaje\": \"" + resultado.getMensaje() + "\"}");
-                
+                out.print("{\"accion\": \"ABRIR_BARRERA\", \"mensaje\": \"" + escaparJson(resultado.getMensaje()) + "\"}");
+
             } else {
                 throw new IllegalArgumentException("Operación de barrera no reconocida.");
             }
-            
+
         } catch (IllegalArgumentException e) {
-            System.out.println("==== ERROR LÓGICO EN BARRERA ====");
-            e.printStackTrace();
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            out.print("{\"error\": \"" + e.getMessage() + "\"}");
+            out.print("{\"error\": \"" + escaparJson(e.getMessage()) + "\"}");
         } catch (Exception e) {
-        	AppLogger.error("Error interno en el servidor de cocheras durante la operación de barrera", e);
+            AppLogger.error("Error interno en el servidor de cocheras durante la operación del tótem nocturno", e);
             response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
             out.print("{\"error\": \"Error interno en el servidor de cocheras.\"}");
         } finally {

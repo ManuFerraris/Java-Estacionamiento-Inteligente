@@ -127,13 +127,6 @@
                         <i class="bi bi-emoji-grin me-2"></i>Gestión Beneficios
                     </a>
                 </li>
-                
-                <!-- Botón de Barrera Destacado en el lateral -->
-                <li class="nav-item px-4 mt-2 border-top border-secondary pt-4">
-                    <a href="<%= request.getContextPath() %>/terminal-barrera" class="btn btn-primary w-100 text-start fw-bold shadow-sm rounded-3">
-                        <i class="bi bi-upc-scan me-2"></i> Terminal Barrera
-                    </a>
-                </li>
             <% } %>
             
             <%-- ENLACES EXCLUSIVOS PARA ADMINISTRADOR --%>
@@ -158,6 +151,13 @@
                     <a class="nav-link px-3 py-2 rounded-3 text-warning <%= uriActual.endsWith("/panel-encargado") ? "active bg-warning text-dark fw-bold" : "" %>" 
                        href="<%= request.getContextPath() %>/panel-encargado">
                         <i class="bi bi-bar-chart-line-fill me-2"></i>Mi Puesto
+                    </a>
+                </li>
+                
+                <!-- Botón de Barrera Destacado en el lateral -->
+                <li class="nav-item px-4 mt-2 border-top border-secondary pt-4">
+                    <a href="<%= request.getContextPath() %>/terminal-barrera" class="btn btn-primary w-100 text-start fw-bold shadow-sm rounded-3">
+                        <i class="bi bi-upc-scan me-2"></i> Terminal Barrera
                     </a>
                 </li>
             <% } %>

@@ -6,6 +6,8 @@ import estacionamiento.domain.Reserva;
 import estacionamiento.domain.Usuario;
 import estacionamiento.domain.Vehiculo;
 import estacionamiento.util.AppLogger;
+import estacionamiento.util.EmailUtil;
+import estacionamiento.util.QrUtil;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -27,6 +29,25 @@ public class NotificacionService {
 	        } catch (Throwable t) {
 	        	Exception ex = (t instanceof Exception) ? (Exception) t : new Exception(t);
 	        	AppLogger.error("Falló el envío de correo [" + contexto + "] a " + correoDestino, ex);
+	        }
+	    });
+	}
+	
+	// Para enviar el codigo QR
+	private void enviarCorreoConQrAsync(String correoDestino, String asunto, String cuerpoHtml, String contenidoQr, String nombreArchivo, String contexto) {
+	    if (correoDestino == null || correoDestino.trim().isEmpty()) {
+	        AppLogger.error("Omitido envío de correo con QR (" + contexto + "): destinatario vacío.", null);
+	        return;
+	    }
+
+	    CompletableFuture.runAsync(() -> {
+	        try {
+	            System.out.println("Generando QR y enviando correo [" + contexto + "] a: " + correoDestino);
+	            byte[] qrPng = QrUtil.generarQrPng(contenidoQr, 280);
+	            EmailUtil.enviarCorreoConQr(correoDestino, asunto, cuerpoHtml, qrPng, nombreArchivo);
+	        } catch (Throwable t) {
+	            Exception ex = (t instanceof Exception) ? (Exception) t : new Exception(t);
+	            AppLogger.error("Falló el envío de correo con QR [" + contexto + "] a " + correoDestino, ex);
 	        }
 	    });
 	}
@@ -78,8 +99,28 @@ public class NotificacionService {
                 + "Saludos,\n"
                 + "Municipalidad de Rosario - Estacionamiento Inteligente";
 
-        // 4. Disparo Asíncrono
+        // 4. Disparo Asíncrono sin qr
         enviarCorreoAsync(correoDestino, asunto, cuerpo, "Confirmación de Reserva");
+        
+        // Armamos la cadena que lee la barrera (Patente|Usuario|TipoEstadia|FechaDesde)
+        String cadenaQR = patente + "|"
+                + reserva.getId().getNumeroUsuario() + "|"
+                + reserva.getId().getNumeroTipoEstadia() + "|"
+                + desde;
+
+        String cuerpoHtml = "<div style='font-family: Arial, sans-serif; color: #222; max-width: 600px;'>"
+                + "<p style='line-height: 1.5;'>" + cuerpo.replace("\n", "<br>") + "</p>"
+                + "<div style='margin: 20px 0; padding: 18px; border: 1px solid #dee2e6; border-radius: 12px; text-align: center; background-color: #f8f9fa;'>"
+                + "<p style='margin: 0 0 10px 0; font-weight: bold; color: #0d6efd;'>Tu Pase de Acceso QR (disponible sin internet)</p>"
+                + "<img src='cid:qrPase' alt='Pase QR de Reserva' style='width: 220px; height: 220px; border: 1px solid #ccc; border-radius: 8px; background: #fff;' />"
+                + "<p style='margin: 10px 0 0 0; font-size: 12px; color: #6c757d;'>Presentá este código en el lector de la barrera al ingresar y al salir.</p>"
+                + "</div>"
+                + "</div>";
+
+        String nombreArchivo = "Pase-QR-" + patente + ".png";
+
+        // 5. Disparo Asíncrono con QR incrustado
+        enviarCorreoConQrAsync(correoDestino, asunto, cuerpoHtml, cadenaQR, nombreArchivo, "Confirmación de Reserva con QR");
     }
     
     public void enviarAvisoIngreso(Usuario usuario, Vehiculo vehiculo, LocalDateTime fechaHora) {

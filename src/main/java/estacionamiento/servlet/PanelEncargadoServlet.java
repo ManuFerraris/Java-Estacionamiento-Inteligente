@@ -7,10 +7,13 @@ import java.util.List;
 import java.util.Map;
 
 import estacionamiento.domain.Cochera;
+import estacionamiento.domain.EstadoPago;
 import estacionamiento.domain.EstadoReserva;
 import estacionamiento.domain.Lugar;
+import estacionamiento.domain.Pago;
 import estacionamiento.domain.Reserva;
 import estacionamiento.domain.RolesUsuario;
+import estacionamiento.domain.TipoPago;
 import estacionamiento.domain.Usuario;
 import estacionamiento.domain.claves.ReservaId;
 import estacionamiento.dto.SalidaDTO;
@@ -94,6 +97,21 @@ public class PanelEncargadoServlet extends HttpServlet {
             response.sendRedirect(request.getContextPath() + "/login");
             return;
         }
+        
+        // Endpoint para consultar si el Webhook ya aprobó el pago del QR
+        if ("verificarPagoMP".equals(request.getParameter("accion"))) {
+            response.setContentType("application/json");
+            response.setCharacterEncoding("UTF-8");
+            try {
+                int idPago = Integer.parseInt(request.getParameter("idPago"));
+                EstadoPago estado = reservaService.consultarEstadoPago(idPago);
+                response.getWriter().write("{\"estado\":\"" + estado.name() + "\"}");
+            } catch (Exception e) {
+                response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                response.getWriter().write("{\"estado\":\"ERROR\"}");
+            }
+            return;
+        }
 
         try {
             List<Cochera> misCocheras = asignacionService.obtenerCocherasDeEncargado(usuario.getNumero());
@@ -171,11 +189,52 @@ public class PanelEncargadoServlet extends HttpServlet {
                 
             } else if ("cobrarEfectivo".equals(accion)) {
                 ReservaId idReserva = construirReservaIdDesdeRequest(request);
-                SalidaDTO cobro = reservaService.cobrarYLiberarBarrera(idReserva);
+                String tipoPagoParam = request.getParameter("tipoPago");
+                TipoPago tipoPago = (tipoPagoParam != null && !tipoPagoParam.isEmpty())
+                        ? TipoPago.valueOf(tipoPagoParam)
+                        : TipoPago.EFECTIVO;
+                
+                SalidaDTO cobro = reservaService.cobrarYLiberarBarrera(idReserva, tipoPago);
                 
                 request.getSession().setAttribute("exito", cobro.getMensaje());
                 request.getSession().removeAttribute("reservaPendientePago");
                 request.getSession().removeAttribute("montoPendientePago");
+                
+            } else if ("generarQrMP".equals(accion)) {
+                response.setContentType("application/json");
+                response.setCharacterEncoding("UTF-8");
+                try {
+                    ReservaId idReserva = construirReservaIdDesdeRequest(request);
+                    Reserva reserva = reservaService.obtenerReservaConDeudaPendiente(idReserva);
+                    Pago pagoPendiente = reserva.getPagoSaldo();
+
+                    String concepto = "Excedente Estadía - " + idReserva.getPatenteVehiculo();
+                    MercadoPagoService mpService = new MercadoPagoService();
+                    String urlCheckout = mpService.crearPreferencia(
+                        concepto,
+                        pagoPendiente.getMonto(),
+                        pagoPendiente.getNumero(),
+                        reserva.getUsuario().getMail()
+                    );
+
+                    String json = "{\"ok\":true,\"idPago\":" + pagoPendiente.getNumero()
+                                + ",\"urlCheckout\":\"" + urlCheckout + "\"}";
+                    response.getWriter().write(json);
+                } catch (Exception e) {
+                    AppLogger.error("Error al generar QR de Mercado Pago en barrera", e);
+                    response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                    String msg = (e.getMessage() != null) ? e.getMessage().replace("\"", "'") : "No se pudo generar el QR.";
+                    response.getWriter().write("{\"ok\":false,\"error\":\"" + msg + "\"}");
+                }
+                return; // Importante: cortamos acá para NO ejecutar el sendRedirect del final
+
+            } else if ("liberarPorMP".equals(accion)) {
+                ReservaId idReserva = construirReservaIdDesdeRequest(request);
+                SalidaDTO salida = reservaService.liberarBarreraPorPagoMP(idReserva);
+
+                request.getSession().setAttribute("exito", salida.getMensaje());
+                request.getSession().removeAttribute("reservaPendientePago");
+                request.getSession().removeAttribute("montoPendientePago"); 
                 
             } else if ("crearLugar".equals(accion)) {
                 int codigoCochera = Integer.parseInt(request.getParameter("codigoCochera"));
