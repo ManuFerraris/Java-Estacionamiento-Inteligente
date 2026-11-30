@@ -390,9 +390,8 @@ public class ReservaService {
                     deudaExtra.setMonto(recargo);
                     deudaExtra.setFechaHora(ahora);
                     deudaExtra.setEstado(EstadoPago.PENDIENTE);
-                    // Pienso dejarlo en efectivo pero hay que ver como hacemos para
-                    // que acepte transferencias y MP aca tambien. Por ahora sirve.
-                    deudaExtra.setTipoPago(TipoPago.EFECTIVO);
+                    // Pongo null para que pueda aceptar tanto EFECTIVO como MP
+                    deudaExtra.setTipoPago(null);
                     
                     pagoRepository.guardar(deudaExtra);
                     reserva.setPagoSaldo(deudaExtra);
@@ -433,8 +432,8 @@ public class ReservaService {
         reservaRepository.actualizar(reserva);
     }
 
-    // NUEVO MÉTODO: El empleado confirma que recibió la plata
-    public SalidaDTO cobrarYLiberarBarrera(ReservaId idReserva) {
+    // Metodo para cuando el empleado confirma que recibió la plata
+    public SalidaDTO cobrarYLiberarBarrera(ReservaId idReserva, TipoPago tipoPago) {
         Reserva reserva = reservaRepository.buscarPorClave(idReserva);
         
         if (reserva == null || reserva.getPagoSaldo() == null) {
@@ -442,18 +441,23 @@ public class ReservaService {
         }
 
         Pago deuda = reserva.getPagoSaldo();
+        if (deuda.getEstado() != EstadoPago.PENDIENTE) {
+            throw new IllegalArgumentException("La deuda de esta reserva ya fue abonada anteriormente.");
+        }
+
+        LocalDateTime ahora = LocalDateTime.now(ZoneId.of("America/Argentina/Buenos_Aires"));
+        
         deuda.setEstado(EstadoPago.APROBADO);
-        deuda.setFechaHora(LocalDateTime.now(ZoneId.of("America/Argentina/Buenos_Aires")));
+        deuda.setTipoPago(tipoPago != null ? tipoPago : TipoPago.EFECTIVO);
+        deuda.setFechaHora(ahora);
         pagoRepository.actualizar(deuda);
 
-        confirmarSalidaFisica(reserva, LocalDateTime.now(ZoneId.of("America/Argentina/Buenos_Aires")), true);
-        
-        LocalDateTime ahora = LocalDateTime.now(ZoneId.of("America/Argentina/Buenos_Aires"));
+        confirmarSalidaFisica(reserva, ahora, true);
         notificacionService.enviarAvisoSalida(reserva.getUsuario(), reserva.getVehiculo(), ahora);
         
-        return new SalidaDTO(true, BigDecimal.ZERO, "Pago registrado correctamente. Barrera abierta.");
+        return new SalidaDTO(true, BigDecimal.ZERO, "Pago registrado correctamente (" + deuda.getTipoPago() + "). Barrera abierta.");
     }
-
+    
     public List<Reserva> obtenerReservasPorUsuario(Integer idUsuario) {
         // 1. Traemos SOLO las reservas de este cliente
         List<Reserva> misReservas = reservaRepository.buscarPorUsuario(idUsuario);
@@ -496,4 +500,59 @@ public class ReservaService {
         
         notificacionService.enviarNotificacionCancelacion(reserva);
     }
+    
+    //Logica para pagar la deuda con MP (osea, una reserva con recargo por excederse del tiempo permitido).
+    public Reserva obtenerReservaConDeudaPendiente(ReservaId idReserva) {
+    	Reserva reserva = reservaRepository.buscarPorClave(idReserva);
+    	if(reserva == null || reserva.getEstado() != EstadoReserva.EN_CURSO) {
+    		throw new IllegalArgumentException("La reserva no se encuentra activa en cochera.");
+    	}
+    	
+    	if (reserva.getPagoSaldo() == null || reserva.getPagoSaldo().getEstado() != EstadoPago.PENDIENTE) {
+            throw new IllegalArgumentException("No existe un saldo pendiente para cobrar en esta reserva.");
+        }
+    	
+    	return reserva;
+    }
+    
+    // Mini consulta para determinar el estado del pago
+    public EstadoPago consultarEstadoPago(int idPago) {
+    	Pago pago = pagoRepository.buscarPorClave(idPago);
+    	if(pago == null) {
+    		throw new IllegalArgumentException("Pago no encontrado.");
+    	}
+    	
+    	return pago.getEstado();
+    }
+    
+    // Liberacion de barrera SOLO si el webhook de mp ya acredito el pago en MySQL
+    public SalidaDTO liberarBarreraPorPagoMP(ReservaId idReserva) {
+    	Reserva reserva = reservaRepository.buscarPorClave(idReserva);
+        if (reserva == null || reserva.getEstado() != EstadoReserva.EN_CURSO) {
+            throw new IllegalArgumentException("La reserva no se encuentra en curso.");
+        }
+        
+        Pago pagoSaldo = reserva.getPagoSaldo();
+        if (pagoSaldo == null || pagoSaldo.getEstado() != EstadoPago.APROBADO) {
+            throw new IllegalArgumentException("El pago de Mercado Pago todavía no fue acreditado.");
+        }
+        
+        LocalDateTime ahora = LocalDateTime.now(ZoneId.of("America/Argentina/Buenos_Aires"));
+        confirmarSalidaFisica(reserva, ahora, true);
+        
+        // Si en cobrarYLiberarBarrera disparás el mail de salida, dejalo también acá:
+        notificacionService.enviarAvisoSalida(reserva.getUsuario(), reserva.getVehiculo(), ahora);
+
+        return new SalidaDTO(true, BigDecimal.ZERO, "Pago con Mercado Pago acreditado. ¡Barrera abierta!");
+    }
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
 }

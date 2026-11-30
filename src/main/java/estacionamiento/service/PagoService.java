@@ -1,9 +1,11 @@
 package estacionamiento.service;
 import estacionamiento.domain.EstadoPago;
 import estacionamiento.domain.Pago;
+import estacionamiento.domain.TipoPago;
 import estacionamiento.repository.PagoRepository;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.math.BigDecimal;
 
 public class PagoService {
@@ -81,7 +83,11 @@ public class PagoService {
     	pagoAActualizar.setEstado(estado);
     	if (tieneNuevoPaymentId) {
     	    pagoAActualizar.setIdTransaccionMp(paymentId);
+    	    pagoAActualizar.setTipoPago(TipoPago.MERCADO_PAGO);
     	}
+    	if (estado == EstadoPago.APROBADO) {
+            pagoAActualizar.setFechaHora(LocalDateTime.now(ZoneId.of("America/Argentina/Buenos_Aires")));
+        }
     	pagoRepository.actualizar(pagoAActualizar);
     	
     }
