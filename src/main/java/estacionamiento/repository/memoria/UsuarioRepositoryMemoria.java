@@ -53,6 +53,8 @@ public class UsuarioRepositoryMemoria implements UsuarioRepository {
 			 usuarioExistente.setNombreUsuario(usuarioNuevosDatos.getNombreUsuario());
 			 usuarioExistente.setContrasenia(usuarioNuevosDatos.getContrasenia());
 			 usuarioExistente.setRol(usuarioNuevosDatos.getRol());
+			 usuarioExistente.setTokenRecuperacion(usuarioNuevosDatos.getTokenRecuperacion());
+			 usuarioExistente.setTokenExpiracion(usuarioNuevosDatos.getTokenExpiracion());
 			 System.out.println("Usuario actualizado: " + numeroBuscado + " " + usuarioExistente.getNombre() + " " + usuarioExistente.getApellido());
 		 } else {
 			 throw new IllegalArgumentException("No se puede actualizar. No se encontró el numero de usuario: " + numeroBuscado);
@@ -93,6 +95,19 @@ public class UsuarioRepositoryMemoria implements UsuarioRepository {
 		    for (Usuario u : baseDeDatosMemoria) {
 		        if (u.getFechaBaja() == null
 		                && mail != null && mail.equals(u.getMail())) {
+		            return u;
+		        }
+		    }
+		    return null;
+		}
+		
+		@Override
+		public Usuario buscarPorTokenRecuperacion(String token) {
+		    if (token == null || token.trim().isEmpty()) {
+		        return null;
+		    }
+		    for (Usuario u : baseDeDatosMemoria) {
+		        if (token.equals(u.getTokenRecuperacion())) {
 		            return u;
 		        }
 		    }

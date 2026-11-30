@@ -269,4 +269,28 @@ public class NotificacionService {
         
         enviarCorreoAsync(correoDestino, asunto, cuerpo, "Notificar Cancelacion Por falta de Pago");
     }
+    
+    public void enviarRecuperacionContrasenia(Usuario usuario, String enlaceRecuperacion) {
+        if (usuario == null) {
+            throw new IllegalArgumentException("No se encontró el usuario para enviar la recuperación.");
+        }
+
+        String asunto = "Recuperación de Contraseña - MR Estacionamiento";
+        String cuerpo = "Hola " + usuario.getNombre() + ",\n\n"
+                + "Recibimos una solicitud para restablecer la contraseña de tu cuenta (" + usuario.getNombreUsuario() + ").\n\n"
+                + "Ingresá al siguiente enlace para crear una nueva contraseña (válido por los siguentes 15 minutos):\n"
+                + enlaceRecuperacion + "\n\n"
+                + "Si vos no solicitaste este cambio, podés ignorar este correo. Tu contraseña actual seguirá funcionando sin cambios.\n\n"
+                + "Saludos,\n"
+                + "Municipalidad de Rosario - Estacionamiento Inteligente";
+
+        // Envio al correo principal
+        enviarCorreoAsync(usuario.getMail(), asunto, cuerpo, "Recuperación de Contraseña");
+
+        // Si tiene correo de recuperación, tambien mandamos copia 
+        String mailAlt = usuario.getMailRecuperacion();
+        if (mailAlt != null && !mailAlt.trim().isEmpty() && !mailAlt.trim().equalsIgnoreCase(usuario.getMail())) {
+            enviarCorreoAsync(mailAlt.trim(), asunto, cuerpo, "Recuperación de Contraseña (Alternativo)");
+        }
+    }
 }
