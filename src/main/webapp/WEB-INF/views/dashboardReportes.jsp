@@ -59,7 +59,7 @@
 
             <!-- TARJETA 3: Padrón y Morosidad -->
             <div class="col-lg-4 col-md-6">
-                <a href="<%= request.getContextPath() %>/reporte-morosidad-oficina" class="text-decoration-none">
+                <a href="<%= request.getContextPath() %>/padron-morosidad-oficina" class="text-decoration-none">
                     <div class="card border-0 shadow-sm rounded-4 h-100 hover-card">
                         <div class="card-body p-4 text-center">
                             <div class="bg-danger bg-opacity-10 rounded-circle d-inline-flex p-3 mb-3">
