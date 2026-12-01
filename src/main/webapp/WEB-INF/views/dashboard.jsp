@@ -169,6 +169,23 @@
        		    </div>
    		     </a>
 	      </div>
+	      
+	      <%-- VISTA EXCLUSIVA PARA ADMINS --%>
+	      <% if ("ADMIN".equalsIgnoreCase(rolUsuario)) { %>
+			<div class="col-md-4">
+			    <a href="<%= request.getContextPath() %>/padron-morosidad-oficina" class="text-decoration-none">
+			        <div class="card border-0 shadow-sm rounded-4 h-100 hover-card">
+			            <div class="card-body p-4 text-center">
+			                <div class="bg-dark bg-opacity-10 rounded-circle d-inline-flex p-3 mb-3">
+			                    <i class="bi bi-shield-exclamation fs-1 text-dark"></i>
+			                </div>
+			                <h5 class="text-dark fw-bold mb-2">Suscripciones y Control</h5>
+			                <p class="text-muted small mb-0">Detección de deudores y control operativo de acceso.</p>
+			            </div>
+			        </div>
+			    </a>
+			</div>
+			<% } %>
              
             <%-- VISTA EXCLUSIVA PARA CLIENTES --%>
             <% } else { %>
