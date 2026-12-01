@@ -4,9 +4,11 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
+import estacionamiento.domain.EstadoPago;
 import estacionamiento.domain.EstadoSuscripcion;
 import estacionamiento.domain.Suscripcion;
 import estacionamiento.domain.claves.SuscripcionId;
+import estacionamiento.dto.PadronMorosidadDTO;
 import estacionamiento.repository.SuscripcionRepository;
 
 public class SuscripcionRepositoryMemoria implements SuscripcionRepository {
@@ -73,4 +75,34 @@ public class SuscripcionRepositoryMemoria implements SuscripcionRepository {
 	public void eliminar(int codigoTP, int numeroUsuario, LocalDateTime fechaDesde) {
 		// Aqui si lo podemos implementar, total cuanto mucho hacemos tests y todo en memoria.		
 	}
+
+	@Override
+	public List<PadronMorosidadDTO> filtrarPadronMorosidad(EstadoSuscripcion estadoSub, EstadoPago estadoPago, boolean soloSinPagos) {
+	    List<PadronMorosidadDTO> resultado = new ArrayList<>();
+	    for (Suscripcion s : this.baseDeDatosMemoria) {
+	        if (estadoSub != null && s.getEstado() != estadoSub) {
+	            continue;
+	        }
+	        if (estadoPago != null && !soloSinPagos) {
+	            continue;
+	        }
+	        String nombreCompleto = (s.getUsuario() != null)
+	                ? s.getUsuario().getApellido() + ", " + s.getUsuario().getNombre()
+	                : "Sin usuario";
+	        resultado.add(new PadronMorosidadDTO(
+	            s.getUsuario() != null ? s.getUsuario().getNumero() : null,
+	            nombreCompleto,
+	            s.getUsuario() != null ? s.getUsuario().getMail() : "-",
+	            s.getTipoPlan() != null ? s.getTipoPlan().getCodigo() : null,
+	            s.getFechaHasta(),
+	            s.getEstado(),
+	            null,
+	            null,
+	            null
+	        ));
+	    }
+	    return resultado;
+	}
+	
+	
 }

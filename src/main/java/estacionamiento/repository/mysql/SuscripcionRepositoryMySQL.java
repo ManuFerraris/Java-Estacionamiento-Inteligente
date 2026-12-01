@@ -1,17 +1,22 @@
 package estacionamiento.repository.mysql;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
+import estacionamiento.domain.EstadoPago;
 import estacionamiento.domain.EstadoSuscripcion;
+import estacionamiento.domain.PagoSuscripcion;
 import estacionamiento.domain.Suscripcion;
 import estacionamiento.domain.claves.SuscripcionId;
+import estacionamiento.dto.PadronMorosidadDTO;
 import estacionamiento.repository.SuscripcionRepository;
 import estacionamiento.util.JPAUtil;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import jakarta.persistence.EntityTransaction;
 import jakarta.persistence.NoResultException;
+import jakarta.persistence.TypedQuery;
 
 public class SuscripcionRepositoryMySQL implements SuscripcionRepository {
 
@@ -95,4 +100,70 @@ public class SuscripcionRepositoryMySQL implements SuscripcionRepository {
 	public void eliminar(int codigoTP, int numeroUsuario, LocalDateTime fechaDesde) {
 		// Como para auditoria no lo vamos a usar, simplemente lo nombramos aqui para mantener consistencia.
 	}
+	
+	@Override
+	public List<PadronMorosidadDTO> filtrarPadronMorosidad(EstadoSuscripcion estadoSub, EstadoPago estadoPago, boolean soloSinPagos) {
+	    EntityManager em = emf.createEntityManager();
+	    try {
+	        StringBuilder jpql = new StringBuilder(
+	            "SELECT s, p " +
+	            "FROM Suscripcion s " +
+	            "LEFT JOIN PagoSuscripcion p " +
+	            "  ON p.suscripcion = s " +
+	            " AND p.idPagoSuscripcion = (" +
+	            "      SELECT MAX(p2.idPagoSuscripcion) " +
+	            "      FROM PagoSuscripcion p2 " +
+	            "      WHERE p2.suscripcion = s" +
+	            " ) " +
+	            "WHERE 1=1"
+	        );
+
+	        if (estadoSub != null) {
+	            jpql.append(" AND s.estado = :estadoSub");
+	        }
+	        if (soloSinPagos) {
+	            jpql.append(" AND p IS NULL");
+	        } else if (estadoPago != null) {
+	            jpql.append(" AND p.estado = :estadoPago");
+	        }
+
+	        jpql.append(" ORDER BY s.usuario.apellido ASC, s.usuario.nombre ASC");
+
+	        TypedQuery<Object[]> query = em.createQuery(jpql.toString(), Object[].class);
+
+	        if (estadoSub != null) {
+	            query.setParameter("estadoSub", estadoSub);
+	        }
+	        if (!soloSinPagos && estadoPago != null) {
+	            query.setParameter("estadoPago", estadoPago);
+	        }
+
+	        List<Object[]> filas = query.getResultList();
+	        List<PadronMorosidadDTO> resultado = new ArrayList<>();
+
+	        for (Object[] fila : filas) {
+	            Suscripcion s = (Suscripcion) fila[0];
+	            PagoSuscripcion p = (PagoSuscripcion) fila[1];
+
+	            String nombreCompleto = s.getUsuario().getApellido() + ", " + s.getUsuario().getNombre();
+
+	            resultado.add(new PadronMorosidadDTO(
+	                s.getUsuario().getNumero(),
+	                nombreCompleto,
+	                s.getUsuario().getMail(),
+	                s.getTipoPlan().getCodigo(),
+	                s.getFechaHasta(),
+	                s.getEstado(),
+	                (p != null) ? p.getEstado() : null,
+	                (p != null) ? p.getFechaHoraEmision() : null,
+	                (p != null) ? p.getMonto() : null
+	            ));
+	        }
+
+	        return resultado;
+	    } finally {
+	        em.close();
+	    }
+	}
+	
 }
