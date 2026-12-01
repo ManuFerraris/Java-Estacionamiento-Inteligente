@@ -10,6 +10,7 @@ import estacionamiento.domain.PrecioHistoricoTP;
 import estacionamiento.domain.Suscripcion;
 import estacionamiento.domain.TipoPago;
 import estacionamiento.domain.claves.SuscripcionId;
+import estacionamiento.dto.PadronMorosidadDTO;
 import estacionamiento.domain.TipoPlan;
 import estacionamiento.domain.Usuario;
 import estacionamiento.repository.PagoSuscripcionRepository;
@@ -122,5 +123,34 @@ public class SuscripcionService {
     
     public Suscripcion obtenerActivaPorUsuario(int numeroUsuario) {
         return suscripcionRepository.buscarActivaPorUsuario(numeroUsuario);
+    }
+    
+    public List<PadronMorosidadDTO> obtenerPadronMorosidad(String filtroSuscripcion, String filtroPago) {
+        EstadoSuscripcion estadoSub = null;
+        EstadoPago estadoPago = null;
+        boolean soloSinPagos = false;
+
+        if (filtroSuscripcion != null && !filtroSuscripcion.trim().isEmpty()) {
+            try {
+                estadoSub = EstadoSuscripcion.valueOf(filtroSuscripcion.trim().toUpperCase());
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException("Estado de suscripción no válido: " + filtroSuscripcion);
+            }
+        }
+
+        if (filtroPago != null && !filtroPago.trim().isEmpty()) {
+            String limpio = filtroPago.trim().toUpperCase();
+            if ("SIN_PAGOS".equals(limpio)) {
+                soloSinPagos = true;
+            } else {
+                try {
+                    estadoPago = EstadoPago.valueOf(limpio);
+                } catch (IllegalArgumentException e) {
+                    throw new IllegalArgumentException("Estado de pago no válido: " + filtroPago);
+                }
+            }
+        }
+
+        return suscripcionRepository.filtrarPadronMorosidad(estadoSub, estadoPago, soloSinPagos);
     }
 }
