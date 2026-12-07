@@ -27,6 +27,11 @@ public class PagoRepositoryMemoria implements PagoRepository{
         }
         return null;
     }
+    
+    @Override
+    public boolean perteneceAlUsuario(Integer idPago, Integer idUsuario) {
+        return false;
+    }
 
     @Override
     public void guardar(Pago pago) {
