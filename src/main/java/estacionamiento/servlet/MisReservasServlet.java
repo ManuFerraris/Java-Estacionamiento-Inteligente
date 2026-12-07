@@ -158,7 +158,7 @@ public class MisReservasServlet extends HttpServlet {
                 Integer idPago = Integer.parseInt(request.getParameter("idPago"));
                 String concepto = request.getParameter("concepto");
                 
-                Pago pagoPendiente = pagoService.buscarPago(idPago); 
+                Pago pagoPendiente = pagoService.buscarPagoDeUsuario(idPago, cliente.getNumero()); 
                 if (pagoPendiente == null || pagoPendiente.getEstado() == EstadoPago.APROBADO) {
                     throw new IllegalArgumentException("El pago seleccionado no existe o ya se encuentra abonado.");
                 }

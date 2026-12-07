@@ -66,6 +66,20 @@ public class PagoService {
         return pagoRepository.buscarPorClave(id);
     }
     
+    public Pago buscarPagoDeUsuario(Integer idPago, Integer idUsuario) {
+        if (idPago == null || idUsuario == null) {
+            throw new IllegalArgumentException("Los datos del pago son inválidos.");
+        }
+
+        Pago pago = pagoRepository.buscarPorClave(idPago);
+
+        if (pago == null || !pagoRepository.perteneceAlUsuario(idPago, idUsuario)) {
+            throw new IllegalArgumentException("El pago no existe o no pertenece al usuario.");
+        }
+
+        return pago;
+    }
+    
     public void actualizarEstado(Integer idPagoLocal, EstadoPago estado, String paymentId) {
     	Pago pagoAActualizar = buscarPago(idPagoLocal);
     	if(pagoAActualizar == null) {
