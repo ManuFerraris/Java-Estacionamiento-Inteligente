@@ -308,4 +308,42 @@ public class UsuarioService {
 
 	    usuarioRepository.actualizar(usuario.getNumero(), usuario);
 	}
+	
+	private void validarPermisoAsignacionRol(Usuario actor, RolesUsuario rolObjetivo, RolesUsuario rolAnterior) {
+	    if (rolObjetivo == null) {
+	        return;
+	    }
+
+	    // Si se intenta asignar ADMIN (en alta, o en edición cambiando a ADMIN)
+	    boolean intentaAsignarAdmin = (rolObjetivo == RolesUsuario.ADMIN)
+	            && (rolAnterior != RolesUsuario.ADMIN);
+
+	    if (intentaAsignarAdmin) {
+	        if (actor == null || actor.getRol() != RolesUsuario.ADMIN) {
+	            throw new SecurityException("Solo un usuario con rol ADMIN puede asignar el rol de administrador.");
+	        }
+	    }
+	}
+	
+	// Sobrecarga recomendada desde el Servlet (pasa el usuario logueado)
+	public void registrarUsuario(Usuario nuevoUsuario, Usuario usuarioActor) {
+	    if (nuevoUsuario != null) {
+	        validarPermisoAsignacionRol(usuarioActor, nuevoUsuario.getRol(), null);
+	    }
+	    registrarUsuario(nuevoUsuario);
+	}
+
+	// Sobrecarga para actualizar con control de actor
+	public void actualizar(Integer numero, Usuario usuarioAActualizar, Usuario usuarioActor) {
+	    if (usuarioAActualizar == null) {
+	        throw new IllegalArgumentException("El usuario a actualizar no puede ser nulo.");
+	    }
+	    Usuario usuarioExistente = buscarPorNumero(numero);
+	    RolesUsuario rolEfectivo = (usuarioAActualizar.getRol() != null)
+	            ? usuarioAActualizar.getRol()
+	            : usuarioExistente.getRol();
+
+	    validarPermisoAsignacionRol(usuarioActor, rolEfectivo, usuarioExistente.getRol());
+	    actualizar(numero, usuarioAActualizar);
+	}
 }
