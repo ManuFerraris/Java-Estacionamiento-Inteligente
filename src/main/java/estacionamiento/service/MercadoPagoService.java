@@ -35,11 +35,18 @@ public class MercadoPagoService {
         
         // Si estamos en producción (APP_BASE_URL), el webhook usa el dominio real.
         // Si estamos en local, lee la URL de Ngrok desde config.properties.
+        String baseWebhook;
         String envBaseUrl = System.getenv("APP_BASE_URL");
         if (envBaseUrl != null && !envBaseUrl.trim().isEmpty()) {
-            this.webhookUrl = this.appBaseUrl + "/api/webhook-mp";
+            baseWebhook = this.appBaseUrl + "/api/webhook-mp";
         } else {
-            this.webhookUrl = obtenerConfig("MP_WEBHOOK_URL", "mercadopago.webhook.url", this.appBaseUrl + "/api/webhook-mp");
+            baseWebhook = obtenerConfig("MP_WEBHOOK_URL", "mercadopago.webhook.url", this.appBaseUrl + "/api/webhook-mp");
+        }
+
+        if (!baseWebhook.contains("source_news=")) {
+            this.webhookUrl = baseWebhook + (baseWebhook.contains("?") ? "&" : "?") + "source_news=webhooks";
+        } else {
+            this.webhookUrl = baseWebhook;
         }
     }
 
