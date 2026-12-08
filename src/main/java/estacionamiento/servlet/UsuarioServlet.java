@@ -16,7 +16,7 @@ import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-
+import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.util.List;
 
@@ -60,6 +60,9 @@ public class UsuarioServlet extends HttpServlet {
             throws ServletException, IOException {
         
 		try {
+			HttpSession session = request.getSession(false);
+			Usuario usuarioActor = (session != null) ? (Usuario) session.getAttribute("usuarioLogueado") : null;
+			
 			String accion = request.getParameter("accion");
 			if (accion == null || accion.trim().isEmpty()) {
 				accion = "crear";
@@ -102,7 +105,7 @@ public class UsuarioServlet extends HttpServlet {
 					usuarioEditado.setMail(request.getParameter("mail"));
 					usuarioEditado.setMailRecuperacion(request.getParameter("mailRecuperacion"));
 					usuarioEditado.setNombreUsuario(request.getParameter("nombreUsuario"));
-                    
+					
 					String rolEditado = request.getParameter("rol");
 					if (rolEditado != null && !rolEditado.isEmpty()) {
 						usuarioEditado.setRol(RolesUsuario.valueOf(rolEditado));
@@ -118,7 +121,7 @@ public class UsuarioServlet extends HttpServlet {
 						usuarioEditado.setContrasenia(passEdit);
 					}
                     
-					usuarioService.actualizar(numeroEditar, usuarioEditado);
+					usuarioService.actualizar(numeroEditar, usuarioEditado, usuarioActor);
 					request.getSession().setAttribute("exito", "Usuario actualizado correctamente.");
 					break;
 
@@ -145,7 +148,7 @@ public class UsuarioServlet extends HttpServlet {
 					nuevoUsuario.setContrasenia(passCrear);
                     
 					// 1. Guardamos el nuevo usuario en la BD (JPA le popula su ID 'numero')
-					usuarioService.registrarUsuario(nuevoUsuario);
+					usuarioService.registrarUsuario(nuevoUsuario, usuarioActor);
                     
 					// 2. Si es ENCARGADO y seleccionaron una cochera inicial, creamos la relación N a M
 					String idCocheraInicial = request.getParameter("codigoCocheraInicial");
@@ -157,7 +160,7 @@ public class UsuarioServlet extends HttpServlet {
 					break;
 			}
 			response.sendRedirect(request.getContextPath() + "/usuarios");
-		} catch (IllegalArgumentException e) {
+		} catch (IllegalArgumentException | SecurityException e) {
 			request.getSession().setAttribute("error", e.getMessage());
 			response.sendRedirect(request.getContextPath() + "/usuarios");
 		} catch (Exception e) {

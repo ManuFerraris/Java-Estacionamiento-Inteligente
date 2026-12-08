@@ -53,6 +53,28 @@ public class PagoRepositoryMySQL implements PagoRepository {
     }
     
     @Override
+    public boolean perteneceAlUsuario(Integer idPago, Integer idUsuario) {
+        EntityManager em = emf.createEntityManager();
+
+        try {
+            Long cantidad = em.createQuery(
+                "SELECT COUNT(r) FROM Reserva r " +
+                "WHERE r.usuario.numero = :idUsuario " +
+                "AND (r.pagoSenia.numero = :idPago OR r.pagoSaldo.numero = :idPago)",
+                Long.class
+            )
+            .setParameter("idUsuario", idUsuario)
+            .setParameter("idPago", idPago)
+            .getSingleResult();
+
+            return cantidad > 0;
+
+        } finally {
+            em.close();
+        }
+    }
+    
+    @Override
     public List<Pago> obtenerTodos() {
         EntityManager em = emf.createEntityManager();
         try {

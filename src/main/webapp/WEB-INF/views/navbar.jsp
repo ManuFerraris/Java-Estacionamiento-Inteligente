@@ -48,6 +48,14 @@
         </div>
         
     </div>
+    <!-- Botón Volver a la vista anterior (historial del navegador) -->
+	<button type="button"
+	        onclick="if (window.history.length > 1) { window.history.back(); } else { window.location.href='<%= request.getContextPath() %>/dashboard-oficina'; }"
+	        class="btn btn-outline-secondary btn-sm me-2"
+	        style="font-size: 0.82rem;"
+	        title="Volver a la pantalla anterior">
+	    <i class="bi bi-arrow-left me-1"></i>Atrás
+	</button>
 </nav>
 
 <!-- 2. MENÚ LATERAL DESLIZANTE (OFFCANVAS) -->
