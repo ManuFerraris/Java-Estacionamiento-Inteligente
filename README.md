@@ -37,8 +37,6 @@ Puede ocurrir que el cliente en una estadía (de cualquier tipo menos la “x ho
  
 ## **Alcance Funcional**
 
-## **Alcance Funcional**
-
 ### _Regularidad:_
 | Requerimiento | Detalle / Listado de casos incluidos |
 |---|---|
@@ -55,3 +53,8 @@ Puede ocurrir que el cliente en una estadía (de cualquier tipo menos la “x ho
 | **Listados Complejos** | **Reporte Financiero (Dashboard):** Filtros por rango de fechas y origen (Reservas/Suscripciones) calculando la recaudación total. <br> Listado general de Suscripciones (Activas/Canceladas) asociadas a usuarios. <br> Listado de Usuarios con sus roles y cocheras asignadas. |
 | **Niveles de Acceso** | `CLIENTE`, `ENCARGADO` (Operativa en cochera), `TRABAJADOR` (Municipal), `ADMIN` (Gestión total municipal). |
 | **Requerimientos Extra (Obligatorios y Agregados)** | - **Integración API Mercado Pago:** Checkout y Webhooks de acreditación automática. <br> - **Seguridad:** Encriptación de contraseñas con BCrypt. <br> - **Trazabilidad:** Sistema centralizado de logs (`AppLogger`). <br> - **Infraestructura:** Seeders automáticos de base de datos (`AppInitializationListener`). <br> - **Notificaciones:** Envío de emails transaccionales a los usuarios e Histórico de Salidas. |
+
+## **Video de Estacionamiento Inteligente**
+
+<img width="1918" height="870" alt="image" src="https://github.com/user-attachments/assets/9e310eb3-f0fe-42d4-92b6-9fd3fd41bd69" />
+https://drive.google.com/file/d/1agRhTF4ABYxZL-rh3dwmcrq3ycvnCs3C/view
