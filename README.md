@@ -12,6 +12,9 @@
 Del vehículo se registra nro de patente, tipo de vehículo (moto, auto, utilitario, chata, camioneta); nombre, apellido, nro de telefono y direccion del propietario; y en el momento de registrar todos estos datos se calcula el monto de la estadía y se paga en el momento (efectivo, transferencia, debito o credito).
 Puede ocurrir que el cliente en una estadía (de cualquier tipo menos la “x hora”) retire el vehículo y luego vuelva. El sistema debe contemplar esos casos con una fecha y hora de salida parcial y regreso dentro del transcurso de la estadía para no asignar más vehículos de lo que permite la capacidad física.
 
+## **Diagrama de Clase**
+<img width="2542" height="1702" alt="image" src="https://github.com/user-attachments/assets/72f3579d-0975-4995-b1b9-963f555f6ee1" />
+
 ## **Entidades**
 <img width="1782" height="1120" alt="image" src="https://github.com/user-attachments/assets/8acf4c28-c087-457c-a853-dd1a744f16dc" />
 
@@ -37,8 +40,6 @@ Puede ocurrir que el cliente en una estadía (de cualquier tipo menos la “x ho
  
 ## **Alcance Funcional**
 
-## **Alcance Funcional**
-
 ### _Regularidad:_
 | Requerimiento | Detalle / Listado de casos incluidos |
 |---|---|
@@ -55,3 +56,8 @@ Puede ocurrir que el cliente en una estadía (de cualquier tipo menos la “x ho
 | **Listados Complejos** | **Reporte Financiero (Dashboard):** Filtros por rango de fechas y origen (Reservas/Suscripciones) calculando la recaudación total. <br> Listado general de Suscripciones (Activas/Canceladas) asociadas a usuarios. <br> Listado de Usuarios con sus roles y cocheras asignadas. |
 | **Niveles de Acceso** | `CLIENTE`, `ENCARGADO` (Operativa en cochera), `TRABAJADOR` (Municipal), `ADMIN` (Gestión total municipal). |
 | **Requerimientos Extra (Obligatorios y Agregados)** | - **Integración API Mercado Pago:** Checkout y Webhooks de acreditación automática. <br> - **Seguridad:** Encriptación de contraseñas con BCrypt. <br> - **Trazabilidad:** Sistema centralizado de logs (`AppLogger`). <br> - **Infraestructura:** Seeders automáticos de base de datos (`AppInitializationListener`). <br> - **Notificaciones:** Envío de emails transaccionales a los usuarios e Histórico de Salidas. |
+
+## **Video de Estacionamiento Inteligente**
+
+<img width="1918" height="870" alt="image" src="https://github.com/user-attachments/assets/9e310eb3-f0fe-42d4-92b6-9fd3fd41bd69" />
+https://drive.google.com/file/d/1agRhTF4ABYxZL-rh3dwmcrq3ycvnCs3C/view
