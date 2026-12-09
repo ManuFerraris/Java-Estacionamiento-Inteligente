@@ -13,7 +13,7 @@ Del vehículo se registra nro de patente, tipo de vehículo (moto, auto, utilita
 Puede ocurrir que el cliente en una estadía (de cualquier tipo menos la “x hora”) retire el vehículo y luego vuelva. El sistema debe contemplar esos casos con una fecha y hora de salida parcial y regreso dentro del transcurso de la estadía para no asignar más vehículos de lo que permite la capacidad física.
 
 ## **Diagrama de Clase**
-<img width="2542" height="1702" alt="image" src="https://github.com/user-attachments/assets/72f3579d-0975-4995-b1b9-963f555f6ee1" />
+<img width="2825" height="1803" alt="image" src="https://github.com/user-attachments/assets/be58c5f2-d22b-4a2a-b73b-f84fa721656f" />
 
 ## **Entidades**
 <img width="1782" height="1120" alt="image" src="https://github.com/user-attachments/assets/8acf4c28-c087-457c-a853-dd1a744f16dc" />
