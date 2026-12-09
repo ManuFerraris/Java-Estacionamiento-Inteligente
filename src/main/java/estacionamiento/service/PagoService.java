@@ -105,4 +105,35 @@ public class PagoService {
     	pagoRepository.actualizar(pagoAActualizar);
     	
     }
+    
+    public Pago obtenerPagoPendienteDeUsuario(Integer idPago, Integer idUsuario) {
+        Pago pago = buscarPagoDeUsuario(idPago, idUsuario);
+        if (pago.getEstado() != EstadoPago.PENDIENTE) {
+            throw new IllegalArgumentException("El pago seleccionado ya se encuentra abonado o no está disponible para pagar.");
+        }
+        return pago;
+    }
+
+    public Pago registrarPagoPorMonto(BigDecimal monto) {
+        if (monto == null || monto.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("El monto del pago no puede ser negativo.");
+        }
+
+        Pago nuevoPago = new Pago();
+        nuevoPago.setMonto(monto);
+
+        if (monto.compareTo(BigDecimal.ZERO) == 0) {
+            nuevoPago.setEstado(EstadoPago.APROBADO);
+            nuevoPago.setTipoPago(TipoPago.BONIFICADO);
+        } else {
+            nuevoPago.setEstado(EstadoPago.PENDIENTE);
+        }
+
+        registrarPago(nuevoPago);
+        return nuevoPago;
+    }
+
+    public boolean esBonificado(Pago pago) {
+        return pago != null && pago.getTipoPago() == TipoPago.BONIFICADO;
+    }
 }

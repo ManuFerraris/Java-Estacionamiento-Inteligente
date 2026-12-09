@@ -37,6 +37,7 @@ public class ReservaService {
     private final PrecioHistoricoTVRepository precioRepository;
     private final SuscripcionService suscripcionService;
     private final PagoRepository pagoRepository;
+    private final PagoService pagoService;
     private NotificacionService notificacionService = new NotificacionService();
  
     public ReservaService(
@@ -57,15 +58,28 @@ public class ReservaService {
         this.precioRepository = precioRepository;
         this.suscripcionService = suscripcionService;
         this.pagoRepository = pagoRepository;
+        this.pagoService = new PagoService(pagoRepository);
         this.notificacionService = new NotificacionService();
     }
     
+    private void validarRangoFechas(LocalDateTime fechaDesde, LocalDateTime fechaHasta) {
+        if (fechaDesde == null || fechaHasta == null) {
+            throw new IllegalArgumentException("Las fechas de ingreso y salida son obligatorias.");
+        }
+        if (!fechaHasta.isAfter(fechaDesde)) {
+            throw new IllegalArgumentException("La fecha y hora de salida debe ser posterior a la de ingreso.");
+        }
+    }
+
     public long consultarDisponibilidad(int idCochera, LocalDateTime fechaDesde, LocalDateTime fechaHasta) {
+        validarRangoFechas(fechaDesde, fechaHasta);
         return lugarRepository.contarLugaresLibres(idCochera, fechaDesde, fechaHasta);
     }
     
     public Reserva generarReserva(String patente, Integer numeroUsuario, Integer idCochera, Integer idTipoEstadia, LocalDateTime fechaDesde, LocalDateTime fechaHastaTentativa) {
         
+    	validarRangoFechas(fechaDesde, fechaHastaTentativa);
+    	
     	if (fechaDesde.getMinute() != 0 || fechaHastaTentativa.getMinute() != 0) {
             throw new IllegalArgumentException("Los horarios de reserva deben ser en bloques exactos de 1 hora (ej. 15:00, 16:00).");
         }
@@ -130,10 +144,25 @@ public class ReservaService {
         
         nuevaReserva.setId(id);
         reservaRepository.guardar(nuevaReserva);
-        
+
+        // Seña, ahora PagoService define si corresponde BONIFICADO para los premium o PENDIENTE
+        Pago nuevoPagoSenia = pagoService.registrarPagoPorMonto(montoFinal);
+        nuevaReserva.setPagoSenia(nuevoPagoSenia);
+
+        // Saldo restante por si la seña no fue bonificada
+        if (!pagoService.esBonificado(nuevoPagoSenia)) {
+            BigDecimal saldoRestante = calcularSaldoRestante(nuevaReserva);
+            if (saldoRestante.compareTo(BigDecimal.ZERO) > 0) {
+                Pago nuevoPagoSaldo = pagoService.registrarPagoPorMonto(saldoRestante);
+                nuevaReserva.setPagoSaldo(nuevoPagoSaldo);
+            }
+        }
+
+        reservaRepository.actualizar(nuevaReserva);
+
         // Envio del mail con EmailUtil
         notificacionService.enviarConfirmacionReserva(nuevaReserva);
-        
+
         return nuevaReserva;
     }
 
