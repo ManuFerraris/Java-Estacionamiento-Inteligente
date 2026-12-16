@@ -4,14 +4,24 @@ package estacionamiento.service;
 import java.util.List;
 
 import estacionamiento.domain.TipoEstadia;
+import estacionamiento.repository.CocheraTipoEstadiaRepository;
 import estacionamiento.repository.TipoEstadiaRepository;
+import estacionamiento.repository.mysql.CocheraTipoEstadiaRepositoryMySQL;
 
 public class TipoEstadiaService {
 
     private final TipoEstadiaRepository tipoEstadiaRepository;
+    private final CocheraTipoEstadiaRepository cocheraTipoEstadiaRepository;
 
     public TipoEstadiaService(TipoEstadiaRepository tipoEstadiaRepository) {
+        this(tipoEstadiaRepository, new CocheraTipoEstadiaRepositoryMySQL());
+    }
+
+    public TipoEstadiaService(
+            TipoEstadiaRepository tipoEstadiaRepository,
+            CocheraTipoEstadiaRepository cocheraTipoEstadiaRepository) {
         this.tipoEstadiaRepository = tipoEstadiaRepository;
+        this.cocheraTipoEstadiaRepository = cocheraTipoEstadiaRepository;
     }
 
     // ALTA
@@ -85,7 +95,14 @@ public class TipoEstadiaService {
             );
         }
 
-        // Si no tiene reservas, permitimos la baja.
+        // Comprobamos si alguna cochera tiene cupo activo (> 0) configurado para este tipo.
+        if (cocheraTipoEstadiaRepository.tieneCuposActivosPorTipoEstadia(numero)) {
+            throw new IllegalArgumentException(
+                "No se puede eliminar este tipo de estadía porque tiene cupos activos configurados en una o más cocheras."
+            );
+        }
+
+        // Si no tiene reservas ni cupos activos, permitimos la baja.
         tipoEstadiaRepository.eliminar(numero);
     }
 
@@ -97,12 +114,6 @@ public class TipoEstadiaService {
 
             throw new IllegalArgumentException(
                 "La descripción del tipo de estadía es obligatoria."
-            );
-        }
-
-        if (tipoEstadia.getCupo() <= 0) {
-            throw new IllegalArgumentException(
-                "El cupo del tipo de estadía debe ser mayor a cero."
             );
         }
     }

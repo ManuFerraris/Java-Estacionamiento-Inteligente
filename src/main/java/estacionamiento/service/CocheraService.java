@@ -1,20 +1,50 @@
 
 package estacionamiento.service;
 
-import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import estacionamiento.domain.Cochera;
+import estacionamiento.domain.CocheraTipoEstadia;
+import estacionamiento.domain.TipoEstadia;
+import estacionamiento.dto.CupoCocheraDTO;
 import estacionamiento.repository.CocheraRepository;
+import estacionamiento.repository.CocheraTipoEstadiaRepository;
+import estacionamiento.repository.LugarRepository;
+import estacionamiento.repository.TipoEstadiaRepository;
 import estacionamiento.repository.mysql.CocheraRepositoryMySQL;
+import estacionamiento.repository.mysql.CocheraTipoEstadiaRepositoryMySQL;
+import estacionamiento.repository.mysql.LugarRepositoryMySQL;
+import estacionamiento.repository.mysql.TipoEstadiaRepositoryMySQL;
 
 public class CocheraService {
 
     private final CocheraRepository cocheraRepository;
     private final CocheraRepositoryMySQL cocheraRepositoryMySQL;
+    private final CocheraTipoEstadiaRepository cocheraTipoEstadiaRepository;
+    private final LugarRepository lugarRepository;
+    private final TipoEstadiaRepository tipoEstadiaRepository;
 
     public CocheraService(CocheraRepository cocheraRepository) {
+        this(
+            cocheraRepository,
+            new CocheraTipoEstadiaRepositoryMySQL(),
+            new LugarRepositoryMySQL(),
+            new TipoEstadiaRepositoryMySQL()
+        );
+    }
+
+    public CocheraService(
+            CocheraRepository cocheraRepository,
+            CocheraTipoEstadiaRepository cocheraTipoEstadiaRepository,
+            LugarRepository lugarRepository,
+            TipoEstadiaRepository tipoEstadiaRepository) {
         this.cocheraRepository = cocheraRepository;
+        this.cocheraTipoEstadiaRepository = cocheraTipoEstadiaRepository;
+        this.lugarRepository = lugarRepository;
+        this.tipoEstadiaRepository = tipoEstadiaRepository;
 
         if (!(cocheraRepository instanceof CocheraRepositoryMySQL)) {
             throw new IllegalArgumentException(
@@ -144,5 +174,92 @@ public class CocheraService {
         }
 
         cocheraRepositoryMySQL.reactivar(codigo);
+    }
+
+    public List<Cochera> obtenerTodasActivas() {
+        return cocheraRepository.obtenerTodos().stream()
+                .filter(c -> c.getFechaBaja() == null)
+                .toList();
+    }
+
+    public long obtenerLugaresActivosPorCochera(Integer codigoCochera) {
+        buscarPorCodigo(codigoCochera);
+        return lugarRepository.contarLugaresActivosPorCochera(codigoCochera);
+    }
+
+    public List<CupoCocheraDTO> obtenerConfiguracionCupos(Integer codigoCochera) {
+        buscarPorCodigo(codigoCochera);
+
+        List<TipoEstadia> todosLosTipos = tipoEstadiaRepository.obtenerTodos();
+        List<CocheraTipoEstadia> configurados = cocheraTipoEstadiaRepository.obtenerPorCochera(codigoCochera);
+
+        Map<Integer, Integer> mapaCupos = new HashMap<>();
+        for (CocheraTipoEstadia cte : configurados) {
+            if (cte.getTipoEstadia() != null) {
+                mapaCupos.put(cte.getTipoEstadia().getNumero(), cte.getCupo());
+            }
+        }
+
+        List<CupoCocheraDTO> resultado = new ArrayList<>();
+        for (TipoEstadia te : todosLosTipos) {
+            int cupoActual = mapaCupos.getOrDefault(te.getNumero(), 0);
+            resultado.add(new CupoCocheraDTO(
+                codigoCochera,
+                te.getNumero(),
+                te.getDescripcion(),
+                cupoActual
+            ));
+        }
+
+        return resultado;
+    }
+
+    public void configurarCuposPorCochera(Integer codigoCochera, Map<Integer, Integer> cuposPorTipoEstadia) {
+        Cochera cochera = buscarPorCodigo(codigoCochera);
+
+        if (cochera.getFechaBaja() != null) {
+            throw new IllegalArgumentException(
+                "No se pueden configurar cupos en una cochera inactiva."
+            );
+        }
+
+        if (cuposPorTipoEstadia == null || cuposPorTipoEstadia.isEmpty()) {
+            throw new IllegalArgumentException(
+                "Debe indicar al menos un cupo de tipo de estadía para configurar."
+            );
+        }
+
+        int sumaTotalCupos = 0;
+        List<CocheraTipoEstadia> entidades = new ArrayList<>();
+
+        for (Map.Entry<Integer, Integer> entry : cuposPorTipoEstadia.entrySet()) {
+            Integer idTipoEstadia = entry.getKey();
+            Integer cupo = entry.getValue();
+
+            if (idTipoEstadia == null || idTipoEstadia <= 0) {
+                throw new IllegalArgumentException("El identificador de tipo de estadía no es válido.");
+            }
+            if (cupo == null || cupo < 0) {
+                throw new IllegalArgumentException("El cupo por tipo de estadía debe ser mayor o igual a cero.");
+            }
+
+            TipoEstadia tipoEstadia = tipoEstadiaRepository.buscarPorNumero(idTipoEstadia);
+            if (tipoEstadia == null) {
+                throw new IllegalArgumentException("No existe el tipo de estadía #" + idTipoEstadia + ".");
+            }
+
+            sumaTotalCupos += cupo;
+            entidades.add(new CocheraTipoEstadia(cochera, tipoEstadia, cupo));
+        }
+
+        long lugaresActivos = lugarRepository.contarLugaresActivosPorCochera(codigoCochera);
+        if (sumaTotalCupos > lugaresActivos) {
+            throw new IllegalArgumentException(
+                "La suma total de cupos configurados (" + sumaTotalCupos +
+                ") excede la cantidad de lugares físicos activos de la cochera (" + lugaresActivos + ")."
+            );
+        }
+
+        cocheraTipoEstadiaRepository.guardarConfiguracionCochera(codigoCochera, entidades);
     }
 }

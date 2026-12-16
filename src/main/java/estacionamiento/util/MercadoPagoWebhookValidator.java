@@ -124,21 +124,5 @@ public final class MercadoPagoWebhookValidator {
         }
     }
     
-    public static void main(String[] args) {
-        String otraClave = "PEGA_ACA_LA_OTRA_CLAVE";
-        try {
-            validate(
-                "ts=1796695035,v1=2465421b066c12a6ba675a68f3236d0004ff70ca84bb8e2bdc6187835e2630ca",
-                "3cf0bd3d-130e-92d6-835c-11f3090cb211",
-                "192874797821",
-                otraClave,
-                null // sin chequeo de hora porque es un evento ya capturado
-            );
-            System.out.println("COINCIDE! Esta es la clave que usó Mercado Pago.");
-        } catch (Exception e) {
-            System.out.println("Tampoco coincide: " + e.getMessage());
-        }
-    }
-    
 }
 

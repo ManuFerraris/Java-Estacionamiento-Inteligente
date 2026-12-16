@@ -60,10 +60,11 @@
 							            List<Cochera> cocheras = (List<Cochera>) request.getAttribute("cocheras");
 							            if (cocheras != null) {
 							                for(Cochera c : cocheras) {
+							                    if (c.getFechaBaja() == null) {
 							        %>
-							            <!-- Si el getter de dirección se llama distinto en tu entidad, ajusta .getDireccion() -->
-							            <option value="<%= c.getCodigo() %>"><%= c.getDireccion() %></option>
+							            <option value="<%= c.getCodigo() %>"><%= c.getNombre() %> - <%= c.getDireccion() %></option>
 							        <% 
+							                    }
 							                }
 							            } 
 							        %>
@@ -474,23 +475,30 @@
 	                return;
 	            }
 	
-	            // Si ya eligió cochera, consultamos disponibilidad en vivo
-	            if (selectCochera.value) {
+	            // Si ya eligió cochera y tipo de estadía, consultamos disponibilidad comercial y física en vivo
+	            if (selectCochera.value && selectTipoEstadia && selectTipoEstadia.value) {
 	                const url = "<%= request.getContextPath() %>/mis-reservas-user?accion=verificarCupo" +
-	                    "&idCochera=" + selectCochera.value +
-	                    "&fechaDesde=" + inputFechaDesde.value +
-	                    "&fechaHasta=" + inputFechaHasta.value;
+	                    "&idCochera=" + encodeURIComponent(selectCochera.value) +
+	                    "&idTipoEstadia=" + encodeURIComponent(selectTipoEstadia.value) +
+	                    "&fechaDesde=" + encodeURIComponent(inputFechaDesde.value) +
+	                    "&fechaHasta=" + encodeURIComponent(inputFechaHasta.value);
 	
 	                fetch(url)
 	                    .then(res => res.json())
 	                    .then(data => {
-	                        if (data.disponibles > 0) {
-	                            mostrarEstadoCupo('success', '<i class="bi bi-check-circle-fill me-1"></i>¡Hay ' + data.disponibles + ' lugar(es) disponible(s) en este horario!', true);
+	                        if (data.habilitado === false) {
+	                            mostrarEstadoCupo('danger', '<i class="bi bi-slash-circle-fill me-1"></i>Esta cochera no tiene habilitada la modalidad de estadía seleccionada.', false);
+	                        } else if (data.disponibles > 0) {
+	                            mostrarEstadoCupo('success', '<i class="bi bi-check-circle-fill me-1"></i>¡Hay ' + data.disponibles + ' cupo(s) disponible(s) para esta modalidad y horario!', true);
+	                        } else if (data.disponibles === 0) {
+	                            mostrarEstadoCupo('danger', '<i class="bi bi-x-circle-fill me-1"></i>No hay cupo disponible para esta modalidad en el rango horario seleccionado. Probá otro slot.', false);
 	                        } else {
-	                            mostrarEstadoCupo('danger', '<i class="bi bi-x-circle-fill me-1"></i>Cochera completa para este rango horario. Probá otro slot.', false);
+	                            mostrarEstadoCupo('warning', '<i class="bi bi-exclamation-triangle me-1"></i>' + (data.mensaje || 'Verificá los datos seleccionados.'), false);
 	                        }
 	                    })
 	                    .catch(() => mostrarEstadoCupo('secondary', 'Error al verificar cupo.', true));
+	            } else if (selectCochera.value && (!selectTipoEstadia || !selectTipoEstadia.value)) {
+	                mostrarEstadoCupo('info', '<i class="bi bi-info-circle me-1"></i>Seleccioná un tipo de estadía para verificar disponibilidad.', true);
 	            }
 	        }
 	

@@ -11,6 +11,7 @@ import estacionamiento.domain.TipoEstadia;
 import estacionamiento.domain.Usuario;
 import estacionamiento.domain.Vehiculo;
 import estacionamiento.repository.mysql.CocheraRepositoryMySQL;
+import estacionamiento.repository.mysql.CocheraTipoEstadiaRepositoryMySQL;
 import estacionamiento.repository.mysql.LugarRepositoryMySQL;
 import estacionamiento.repository.mysql.PagoRepositoryMySQL;
 import estacionamiento.repository.mysql.PagoSuscripcionRepositoryMySQL;
@@ -73,7 +74,8 @@ public class MisReservasServlet extends HttpServlet {
             new PrecioHistoricoTVRepositoryMySQL(), 
             suscripcionService,
             this.pagoRepo,
-            this.notiService
+            this.notiService,
+            new CocheraTipoEstadiaRepositoryMySQL()
         );
         
         this.pagoService = new PagoService(this.pagoRepo);
@@ -94,17 +96,22 @@ public class MisReservasServlet extends HttpServlet {
             response.setCharacterEncoding("UTF-8");
             try {
                 int idCochera = Integer.parseInt(request.getParameter("idCochera"));
+                int idTipoEstadia = Integer.parseInt(request.getParameter("idTipoEstadia"));
                 LocalDateTime desde = LocalDateTime.parse(request.getParameter("fechaDesde"));
                 LocalDateTime hasta = LocalDateTime.parse(request.getParameter("fechaHasta"));
-                
-                long libres = reservaService.consultarDisponibilidad(idCochera, desde, hasta);
-                response.getWriter().write("{\"disponibles\": " + libres + "}");
+
+                boolean habilitado = reservaService.esModalidadHabilitadaEnCochera(idCochera, idTipoEstadia);
+                long libres = habilitado
+                        ? reservaService.consultarDisponibilidad(idCochera, idTipoEstadia, desde, hasta)
+                        : 0L;
+                response.getWriter().write("{\"disponibles\": " + libres + ", \"habilitado\": " + habilitado + "}");
 
             } catch (IllegalArgumentException e) {
-                response.getWriter().write("{\"disponibles\": -1, \"mensaje\": \"" + e.getMessage() + "\"}");
+                String msg = (e.getMessage() != null) ? e.getMessage().replace("\"", "'") : "Parámetros inválidos";
+                response.getWriter().write("{\"disponibles\": -1, \"habilitado\": true, \"mensaje\": \"" + msg + "\"}");
             } catch (Exception e) {
             	AppLogger.error("Error al verificar cupo de cochera", e);
-                response.getWriter().write("{\"disponibles\": 0, \"error\": \"Datos incompletos\"}");
+                response.getWriter().write("{\"disponibles\": 0, \"habilitado\": true, \"error\": \"Datos incompletos\"}");
             }
             return;
         }

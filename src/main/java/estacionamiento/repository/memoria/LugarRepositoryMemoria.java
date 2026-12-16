@@ -97,4 +97,15 @@ public class LugarRepositoryMemoria implements LugarRepository {
 	public boolean tieneReservasActivasPorLugar(Integer codigoLugar) {
 	    return false;
 	}
+
+	@Override
+	public long contarLugaresActivosPorCochera(int codigoCochera) {
+	    return this.baseDeDatosMemoria.stream()
+	        .filter(l -> l.getCochera() != null
+	                && l.getCochera().getCodigo() != null
+	                && l.getCochera().getCodigo().equals(codigoCochera)
+	                && l.getFechaBaja() == null
+	                && l.getCochera().getFechaBaja() == null)
+	        .count();
+	}
 }

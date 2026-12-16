@@ -222,6 +222,23 @@ public class LugarRepositoryMySQL implements LugarRepository {
 	        em.close();
 	    }
 	}
+
+	@Override
+	public long contarLugaresActivosPorCochera(int codigoCochera) {
+	    EntityManager em = emf.createEntityManager();
+	    try {
+	        String jpql = "SELECT COUNT(l) FROM Lugar l " +
+	                      "WHERE l.cochera.codigo = :codigoCochera " +
+	                      "AND l.fechaBaja IS NULL " +
+	                      "AND l.cochera.fechaBaja IS NULL";
+	        Long cantidad = em.createQuery(jpql, Long.class)
+	                          .setParameter("codigoCochera", codigoCochera)
+	                          .getSingleResult();
+	        return cantidad != null ? cantidad : 0L;
+	    } finally {
+	        em.close();
+	    }
+	}
 	
 	public void reactivar(Integer codigo) {
 	    EntityManager em = emf.createEntityManager();

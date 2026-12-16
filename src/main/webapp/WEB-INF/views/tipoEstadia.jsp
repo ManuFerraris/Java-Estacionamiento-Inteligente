@@ -48,9 +48,14 @@
             Volver al Menú Principal
         </a>
 
-        <h1 class="mb-4 text-secondary">
+        <h1 class="mb-2 text-secondary">
             Configuración de Tipos de Estadía
         </h1>
+        <div class="alert alert-info border-0 shadow-sm small mb-4">
+            <i class="bi bi-info-circle-fill me-1"></i>
+            El catálogo define las modalidades disponibles (ej. Por Hora, Media Estadía, Estadía Completa).
+            Los cupos específicos de cada modalidad se configuran individualmente por cochera en <strong>Cupos por Cochera</strong>.
+        </div>
 
         <div class="row">
 
@@ -92,23 +97,7 @@
                                        class="form-control"
                                        id="descripcion"
                                        name="descripcion"
-                                       placeholder="Ej: Por Hora, Mensual..."
-                                       required>
-                            </div>
-
-                            <div class="mb-3">
-
-                                <label for="cupo"
-                                       class="form-label text-muted fw-bold">
-                                    Cupo Máximo
-                                </label>
-
-                                <input type="number"
-                                       class="form-control"
-                                       id="cupo"
-                                       name="cupo"
-                                       placeholder="Ej: 50"
-                                       min="1"
+                                       placeholder="Ej: Por Hora, Media Estadía..."
                                        required>
                             </div>
 
@@ -155,7 +144,6 @@
                                 <tr>
                                     <th class="ps-3">Número (ID)</th>
                                     <th>Descripción</th>
-                                    <th>Cupo Disponible</th>
                                     <th class="text-center">Acciones</th>
                                 </tr>
                             </thead>
@@ -182,12 +170,6 @@
                                     </td>
 
                                     <td>
-                                        <span class="badge bg-info text-dark">
-                                            <%= te.getCupo() %> vehículos
-                                        </span>
-                                    </td>
-
-                                    <td>
                                         <div class="d-flex justify-content-center gap-2">
 
                                             <!-- EDITAR -->
@@ -196,7 +178,6 @@
                                                     title="Editar"
                                                     data-numero="<%= te.getNumero() %>"
                                                     data-descripcion="<%= escaparHTML(te.getDescripcion()) %>"
-                                                    data-cupo="<%= te.getCupo() %>"
                                                     onclick="cargarEdicion(this)">
 
                                                 <i class="bi bi-pencil-square"></i>
@@ -236,7 +217,7 @@
                                 %>
 
                                 <tr>
-                                    <td colspan="4"
+                                    <td colspan="3"
                                         class="text-center text-muted py-4">
 
                                         <i class="bi bi-inbox fs-2 d-block mb-2"></i>
@@ -276,9 +257,6 @@
 
             document.getElementById("descripcion").value =
                 boton.dataset.descripcion;
-
-            document.getElementById("cupo").value =
-                boton.dataset.cupo;
 
             document.getElementById("accion").value = "editar";
 

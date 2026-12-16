@@ -4,6 +4,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
+import estacionamiento.repository.mysql.CocheraTipoEstadiaRepositoryMySQL;
 import estacionamiento.repository.mysql.LugarRepositoryMySQL;
 import estacionamiento.repository.mysql.PagoRepositoryMySQL;
 import estacionamiento.repository.mysql.PagoSuscripcionRepositoryMySQL;
@@ -15,6 +16,7 @@ import estacionamiento.repository.mysql.TipoEstadiaRepositoryMySQL;
 import estacionamiento.repository.mysql.TipoPlanRepositoryMySQL;
 import estacionamiento.repository.mysql.UsuarioRepositoryMySQL;
 import estacionamiento.repository.mysql.VehiculoRepositoryMySQL;
+import estacionamiento.util.AppLogger;
 import estacionamiento.util.JPAUtil;
 import jakarta.servlet.ServletContextEvent;
 import jakarta.servlet.ServletContextListener;
@@ -51,7 +53,8 @@ public class ProgramadorTareasListener implements ServletContextListener {
 
         this.reservaService = new ReservaService(
             reservaRepo, lugarRepo, vehiculoRepo, usuarioRepo, tipoEstadiaRepo, 
-            precioRepo, suscripcionService, pagoRepo, notifService
+            precioRepo, suscripcionService, pagoRepo, notifService,
+            new CocheraTipoEstadiaRepositoryMySQL()
         );
 
         // Creamos el hilo programado (Pool de 1 hilo)
@@ -63,7 +66,7 @@ public class ProgramadorTareasListener implements ServletContextListener {
                 reservaService.notificarAlertasDeTiempo(); 
                 reservaService.cancelarReservasNoPagadasPorVencer();
             } catch (Exception e) {
-                System.err.println("[ERROR EN TAREA PROGRAMADA] " + e.getMessage());
+                AppLogger.error("Error en tarea programada de reservas", e);
             }
         };
 

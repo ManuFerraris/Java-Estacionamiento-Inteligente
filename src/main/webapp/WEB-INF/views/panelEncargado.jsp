@@ -8,6 +8,7 @@
 <%@ page import="estacionamiento.domain.Reserva" %>
 <%@ page import="estacionamiento.domain.EstadoReserva" %>
 <%@ page import="estacionamiento.domain.claves.ReservaId" %>
+<%@ page import="estacionamiento.dto.CupoCocheraDTO" %>
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -60,6 +61,8 @@
         List<Lugar> lugaresCochera = (List<Lugar>) request.getAttribute("lugaresCochera");
         List<Reserva> reservasActivas = (List<Reserva>) request.getAttribute("reservasActivas");
         Map<Integer, Reserva> mapaOcupacion = (Map<Integer, Reserva>) request.getAttribute("mapaOcupacionFisica");
+        List<CupoCocheraDTO> cuposCochera = (List<CupoCocheraDTO>) request.getAttribute("cuposCochera");
+        Long lugaresActivosCochera = (Long) request.getAttribute("lugaresActivosCochera");
 
         ReservaId reservaPendientePago = (ReservaId) session.getAttribute("reservaPendientePago");
         BigDecimal montoPendientePago = (BigDecimal) session.getAttribute("montoPendientePago");
@@ -119,6 +122,11 @@
                         <span class="badge bg-success fs-6 py-2 px-3"><i class="bi bi-check-circle me-1"></i>Libres: <%= libres %></span>
                         <span class="badge bg-danger fs-6 py-2 px-3"><i class="bi bi-car-front-fill me-1"></i>Ocupados: <%= ocupados %></span>
                     </div>
+
+                    <a href="<%= request.getContextPath() %>/cupos-cochera-encargado?idCochera=<%= cocheraActual.getCodigo() %>"
+                       class="btn btn-outline-primary btn-sm fw-bold">
+                        <i class="bi bi-sliders me-1"></i>Configurar Cupos
+                    </a>
 
                     <!-- Selector por si el encargado administra más de una cochera -->
                     <% if (misCocheras != null && misCocheras.size() > 1) { %>
@@ -273,6 +281,38 @@
                                     <i class="bi bi-x-circle me-1"></i>Cancelar Edición
                                 </button>
                             </form>
+                        </div>
+                    </div>
+
+                    <!-- 3. RESUMEN DE CUPOS POR TIPO DE ESTADÍA -->
+                    <div class="card border-0 shadow-sm rounded-4 mt-4">
+                        <div class="card-header bg-primary text-white py-3 rounded-top-4 d-flex justify-content-between align-items-center">
+                            <h6 class="mb-0 fw-bold">
+                                <i class="bi bi-sliders me-2"></i>Cupos por Modalidad
+                            </h6>
+                            <span class="badge bg-light text-primary">
+                                Activos: <%= lugaresActivosCochera != null ? lugaresActivosCochera : 0 %>
+                            </span>
+                        </div>
+                        <div class="card-body p-3">
+                            <% if (cuposCochera != null && !cuposCochera.isEmpty()) { %>
+                                <ul class="list-group list-group-flush mb-3">
+                                    <% for (CupoCocheraDTO cupoItem : cuposCochera) { %>
+                                        <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                                            <span class="small fw-semibold"><%= cupoItem.getDescripcionTipoEstadia() %></span>
+                                            <span class="badge <%= cupoItem.getCupo() > 0 ? "bg-success" : "bg-secondary" %> rounded-pill">
+                                                <%= cupoItem.getCupo() %> cupo(s)
+                                            </span>
+                                        </li>
+                                    <% } %>
+                                </ul>
+                            <% } else { %>
+                                <p class="small text-muted mb-3">Sin cupos configurados aún.</p>
+                            <% } %>
+                            <a href="<%= request.getContextPath() %>/cupos-cochera-encargado?idCochera=<%= cocheraActual.getCodigo() %>"
+                               class="btn btn-outline-primary btn-sm w-100 fw-bold">
+                                <i class="bi bi-pencil-square me-1"></i>Editar Cupos de esta Cochera
+                            </a>
                         </div>
                     </div>
 
