@@ -222,6 +222,10 @@ public class NotificacionService {
 	}
 	
 	public void enviarNotificacionCancelacion(Reserva reserva) {
+		enviarNotificacionCancelacion(reserva, false, BigDecimal.ZERO);
+	}
+
+	public void enviarNotificacionCancelacion(Reserva reserva, boolean seniaReembolsable, BigDecimal montoReembolsable) {
 		
 		if(reserva == null) {
 			throw new IllegalArgumentException("No se encontro la reserva para notificar");
@@ -233,13 +237,22 @@ public class NotificacionService {
 		
 		String fechaFormateada = reserva.getId().getFechaDesde().format(FORMATO_FECHA);
 		String patente = reserva.getId().getPatenteVehiculo();
+
+		String detalleSenia;
+		if (seniaReembolsable && montoReembolsable != null && montoReembolsable.compareTo(BigDecimal.ZERO) > 0) {
+			detalleSenia = "Por contar con una suscripción activa y haber cancelado con al menos 24 horas de anticipación, "
+					+ "tu seña abonada de $" + montoReembolsable + " quedó marcada como REEMBOLSABLE / SALDO A FAVOR.\n\n";
+		} else {
+			detalleSenia = "Recordá que, por políticas de la Municipalidad, la seña abonada no es reembolsable "
+					+ "(el beneficio de seña reembolsable aplica únicamente a clientes con suscripción activa que cancelan con al menos 24 hs de anticipación).\n\n";
+		}
 		
 		String asunto = "Confirmación de Cancelación de Reserva - " + patente; 
 	    String cuerpo = "Hola " + nombreUsuario + " " + apellidoUsuario + ",\n\n"
 	            + "Te confirmamos que tu reserva para el vehículo " + patente 
 	            + " programada para el " + fechaFormateada + " ha sido CANCELADA a tu solicitud.\n\n"
 	            + "El lugar asignado ya fue liberado para otro ciudadano. "
-	            + "Recordá que, por políticas de la Municipalidad, la seña abonada no es reembolsable.\n\n"
+	            + detalleSenia
 	            + "Saludos,\n"
 	            + "Municipalidad de Rosario - Estacionamiento Inteligente";
 	   

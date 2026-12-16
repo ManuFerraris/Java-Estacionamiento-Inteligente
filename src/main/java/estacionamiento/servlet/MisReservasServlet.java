@@ -10,6 +10,8 @@ import estacionamiento.domain.Reserva;
 import estacionamiento.domain.TipoEstadia;
 import estacionamiento.domain.Usuario;
 import estacionamiento.domain.Vehiculo;
+import estacionamiento.dto.PoliticaReservaPlanDTO;
+import estacionamiento.dto.ResultadoCancelacionDTO;
 import estacionamiento.repository.mysql.CocheraRepositoryMySQL;
 import estacionamiento.repository.mysql.CocheraTipoEstadiaRepositoryMySQL;
 import estacionamiento.repository.mysql.LugarRepositoryMySQL;
@@ -100,6 +102,9 @@ public class MisReservasServlet extends HttpServlet {
                 LocalDateTime desde = LocalDateTime.parse(request.getParameter("fechaDesde"));
                 LocalDateTime hasta = LocalDateTime.parse(request.getParameter("fechaHasta"));
 
+                // Validamos ventana de anticipación según la suscripción del cliente en sesión (anti-IDOR)
+                reservaService.validarVentanaAnticipacion(cliente.getNumero(), desde);
+
                 boolean habilitado = reservaService.esModalidadHabilitadaEnCochera(idCochera, idTipoEstadia);
                 long libres = habilitado
                         ? reservaService.consultarDisponibilidad(idCochera, idTipoEstadia, desde, hasta)
@@ -131,6 +136,9 @@ public class MisReservasServlet extends HttpServlet {
             
             System.out.println("Vehículos reales del usuario " + cliente.getNombre() + ": " + misVehiculos.size());
             request.setAttribute("misVehiculos", misVehiculos);
+
+            PoliticaReservaPlanDTO politicaReserva = reservaService.obtenerPoliticaReservaParaUsuario(cliente.getNumero());
+            request.setAttribute("politicaReserva", politicaReserva);
 
             request.getRequestDispatcher("/WEB-INF/views/misReservas.jsp").forward(request, response);
             
@@ -176,8 +184,10 @@ public class MisReservasServlet extends HttpServlet {
                 Integer idTipoEstadia = Integer.parseInt(request.getParameter("idTipoEstadia"));
                 LocalDateTime fechaDesde = LocalDateTime.parse(request.getParameter("fechaDesde"));
 
-                reservaService.cancelarReservaCliente(patente, cliente.getNumero(), idTipoEstadia, fechaDesde);
-                request.getSession().setAttribute("exito", "La reserva para el vehículo " + patente + " fue cancelada correctamente.");
+                ResultadoCancelacionDTO resultadoCancelacion = reservaService.cancelarReservaCliente(
+                    patente, cliente.getNumero(), idTipoEstadia, fechaDesde
+                );
+                request.getSession().setAttribute("exito", resultadoCancelacion.getMensaje());
                 response.sendRedirect(request.getContextPath() + "/mis-reservas-user");
                 return;
             }

@@ -7,6 +7,7 @@
 <%@ page import="estacionamiento.domain.Reserva" %>
 <%@ page import="estacionamiento.domain.EstadoReserva" %>
 <%@ page import="estacionamiento.domain.Cochera" %>
+<%@ page import="estacionamiento.dto.PoliticaReservaPlanDTO" %>
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -38,7 +39,43 @@
             String error = (String) session.getAttribute("error");
             String exito = (String) session.getAttribute("exito");
             DateTimeFormatter dtf = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+            PoliticaReservaPlanDTO politica = (PoliticaReservaPlanDTO) request.getAttribute("politicaReserva");
+            if (politica == null) {
+                politica = new PoliticaReservaPlanDTO(false, "Sin suscripción", 0, 2, false);
+            }
         %>
+
+        <!-- Banner transparente de condiciones y beneficios según nivel de suscripción -->
+        <% if (!politica.isTieneSuscripcionActiva()) { %>
+            <div class="alert alert-light border border-info border-start border-4 shadow-sm rounded-4 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div>
+                    <h6 class="fw-bold text-dark mb-1">
+                        <i class="bi bi-stars text-info me-1"></i>Estás reservando como Cliente Eventual (Sin suscripción)
+                    </h6>
+                    <p class="small text-muted mb-0">
+                        Condiciones actuales: <strong>0% de descuento</strong>, reservas hasta con <strong>48 hs (2 días)</strong> de anticipación y <strong>seña no reembolsable</strong>.
+                        Con el <strong>Plan Básico</strong> obtenés <strong>10% de descuento</strong>, hasta <strong>7 días</strong> de anticipación y <strong>seña reembolsable</strong> cancelando con +24 hs (o hasta <strong>30 días</strong> y 20%–100% off con Medium/Premium).
+                    </p>
+                </div>
+                <a href="<%= request.getContextPath() %>/mis-suscripciones-user" class="btn btn-info btn-sm text-white fw-bold px-3">
+                    <i class="bi bi-card-checklist me-1"></i>Ver Planes
+                </a>
+            </div>
+        <% } else { %>
+            <div class="alert alert-success bg-success bg-opacity-10 border border-success border-start border-4 shadow-sm rounded-4 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div class="small text-dark">
+                    <span class="badge bg-success me-2"><i class="bi bi-star-fill me-1"></i>Plan <%= politica.getNombrePlan() %></span>
+                    <strong><%= politica.getPorcentajeDescuento() %>% de descuento</strong> en tus reservas
+                    &nbsp;·&nbsp; Anticipación máxima: <strong><%= politica.getDiasAnticipacionMax() %> días</strong>
+                    <% if (politica.isReembolsoCancelacion24h()) { %>
+                        &nbsp;·&nbsp; <strong>Seña reembolsable</strong> cancelando con al menos 24 hs
+                    <% } %>
+                </div>
+                <a href="<%= request.getContextPath() %>/mis-suscripciones-user" class="btn btn-outline-success btn-sm fw-semibold">
+                    Gestionar Plan
+                </a>
+            </div>
+        <% } %>
 
         <div class="row g-4">
             
@@ -170,7 +207,11 @@
                             </button>
                             
                             <div class="text-center mt-3 small text-muted">
-                                *Si cuentas con un plan <strong>Premium</strong> o <strong>Medium</strong>, los descuentos se aplicarán automáticamente.
+                                <% if (politica.isTieneSuscripcionActiva()) { %>
+                                    *Beneficio de tu plan <strong><%= politica.getNombrePlan() %></strong> (<%= politica.getPorcentajeDescuento() %>% OFF) aplicado automáticamente.
+                                <% } else { %>
+                                    *Sin suscripción activa: tarifa plena y anticipación máxima de 48 hs.
+                                <% } %>
                             </div>
                         </form>
                     </div>
@@ -369,6 +410,12 @@
     <!-- Script de validaciones -->
 	<script>
 	        // 1. Declaración de TODAS las referencias al DOM arriba de todo
+	        const HORAS_ANTICIPACION_MAX = <%= politica.getHorasAnticipacionMax() %>;
+	        const DIAS_ANTICIPACION_MAX = <%= politica.getDiasAnticipacionMax() %>;
+	        const TIENE_SUSCRIPCION_ACTIVA = <%= politica.isTieneSuscripcionActiva() %>;
+	        const TIENE_REEMBOLSO_24H = <%= politica.isTieneSuscripcionActiva() && politica.isReembolsoCancelacion24h() %>;
+	        const NOMBRE_PLAN_ACTIVO = "<%= politica.getNombrePlan() %>";
+
 	        const selectCochera = document.querySelector('select[name="idCochera"]');
 	        const selectTipoEstadia = document.getElementById('selectTipoEstadia');
 	        const diaDesde = document.getElementById('diaDesde');
@@ -388,6 +435,9 @@
 	        
 	        diaDesde.min = hoyStr;
 	        diaHasta.min = hoyStr;
+	        const maxFechaIngreso = new Date(ahora.getTime() + HORAS_ANTICIPACION_MAX * 3600 * 1000);
+	        const maxStr = new Date(maxFechaIngreso.getTime() - offsetMs).toISOString().split('T')[0];
+	        diaDesde.max = maxStr;
 	        diaDesde.value = hoyStr;
 	        diaHasta.value = hoyStr;
 	
@@ -465,9 +515,18 @@
 	            const desdeDate = new Date(inputFechaDesde.value);
 	            const hastaDate = new Date(inputFechaHasta.value);
 	
-	            // Validar que no elija un slot en el pasado ni salida menor a entrada
-	            if (desdeDate < new Date()) {
+	            // Validar que no elija un slot en el pasado, salida menor a entrada o fuera de su ventana de anticipación
+	            const ahoraReal = new Date();
+	            if (desdeDate < ahoraReal) {
 	                mostrarEstadoCupo('warning', '<i class="bi bi-clock-history me-1"></i>El horario de ingreso ya pasó.', false);
+	                return;
+	            }
+	            const limiteAnticipacion = new Date(ahoraReal.getTime() + HORAS_ANTICIPACION_MAX * 3600 * 1000);
+	            if (desdeDate > limiteAnticipacion) {
+	                const msgAnt = TIENE_SUSCRIPCION_ACTIVA
+	                    ? 'Tu plan ' + NOMBRE_PLAN_ACTIVO + ' permite reservar con hasta ' + DIAS_ANTICIPACION_MAX + ' días de anticipación.'
+	                    : 'Los clientes sin suscripción pueden reservar con hasta 48 hs (2 días) de anticipación. Contratá un Plan Básico para reservar hasta 7 días.';
+	                mostrarEstadoCupo('warning', '<i class="bi bi-calendar-x me-1"></i>' + msgAnt, false);
 	                return;
 	            }
 	            if (hastaDate <= desdeDate) {
@@ -569,10 +628,15 @@
 	        }
 	        
 	        function cancelarReserva(patente, idTipoEstadia, fechaDesde) {
+	            const horasFaltantes = (new Date(fechaDesde).getTime() - Date.now()) / (3600 * 1000);
+	            const aplicaReembolso = TIENE_REEMBOLSO_24H && horasFaltantes >= 24;
+	            const textoPolitica = aplicaReembolso
+	                ? '<small class="text-success fw-semibold">Por tu plan ' + NOMBRE_PLAN_ACTIVO + ' y cancelar con al menos 24 hs de anticipación, tu seña abonada quedará marcada como reembolsable / saldo a favor.</small>'
+	                : '<small class="text-muted">Recordá que, por políticas municipales, la seña abonada no es reembolsable (requiere suscripción activa y al menos 24 hs de anticipación).</small>';
+
 	            Swal.fire({
 	                title: '¿Cancelar esta reserva?',
-	                html: 'Vas a cancelar la reserva del vehículo <strong>' + patente + '</strong>.<br>' +
-	                      '<small class="text-muted">Recordá que, por políticas municipales, la seña abonada no es reembolsable y el lugar volverá a quedar disponible.</small>',
+	                html: 'Vas a cancelar la reserva del vehículo <strong>' + patente + '</strong>.<br>' + textoPolitica,
 	                icon: 'warning',
 	                showCancelButton: true,
 	                confirmButtonColor: '#dc3545',

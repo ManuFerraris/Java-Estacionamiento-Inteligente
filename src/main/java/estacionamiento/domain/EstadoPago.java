@@ -7,5 +7,6 @@ public enum EstadoPago {
     PAGADO,     // Cuando ya se registró el pago (fechaHoraPago)
     VENCIDO,    // Si se pasó la fecha límite sin pagar
     CANCELADO,   // Si se anuló la suscripción o el comprobante
-    RECHAZADO
+    RECHAZADO,
+    REEMBOLSABLE // Seña abonada habilitada como saldo a favor / reembolso por cancelación >= 24h con plan activo
 }

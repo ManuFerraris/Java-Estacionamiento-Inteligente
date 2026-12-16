@@ -81,8 +81,49 @@
                                           id="detalle"
                                           name="detalle"
                                           rows="3"
-                                          placeholder="Ej. Cubre estadía por hora sin beneficios extra..."
+                                          placeholder="Ej. Cubre estadía por hora con descuento y cancelación flexible..."
                                           required></textarea>
+                            </div>
+
+                            <div class="row g-2 mb-3">
+                                <div class="col-6">
+                                    <label for="porcentajeDescuento" class="form-label text-muted fw-bold small">
+                                        Descuento (%)
+                                    </label>
+                                    <input type="number"
+                                           class="form-control"
+                                           id="porcentajeDescuento"
+                                           name="porcentajeDescuento"
+                                           min="0"
+                                           max="100"
+                                           value="0"
+                                           required>
+                                </div>
+                                <div class="col-6">
+                                    <label for="diasAnticipacionMax" class="form-label text-muted fw-bold small">
+                                        Anticipación (días)
+                                    </label>
+                                    <input type="number"
+                                           class="form-control"
+                                           id="diasAnticipacionMax"
+                                           name="diasAnticipacionMax"
+                                           min="1"
+                                           max="365"
+                                           value="7"
+                                           required>
+                                </div>
+                            </div>
+
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input"
+                                       type="checkbox"
+                                       id="reembolsoCancelacion24h"
+                                       name="reembolsoCancelacion24h"
+                                       value="true"
+                                       checked>
+                                <label class="form-check-label small text-muted fw-semibold" for="reembolsoCancelacion24h">
+                                    Seña reembolsable cancelando con +24 hs
+                                </label>
                             </div>
 
                             <button type="submit"
@@ -121,6 +162,7 @@
                                     <th class="ps-3">Código</th>
                                     <th>Nombre</th>
                                     <th>Detalle</th>
+                                    <th>Reglas de Reserva</th>
                                     <th>Estado</th>
                                     <th class="text-center">Acciones</th>
                                 </tr>
@@ -153,6 +195,21 @@
                                             </span>
                                         </td>
 
+                                        <%
+                                            int descPlan = plan.getPorcentajeDescuento() != null ? plan.getPorcentajeDescuento() : 0;
+                                            int diasPlan = plan.getDiasAnticipacionMax() != null ? plan.getDiasAnticipacionMax() : 7;
+                                            boolean reembPlan = plan.getReembolsoCancelacion24h() != null ? plan.getReembolsoCancelacion24h() : true;
+                                        %>
+                                        <td>
+                                            <span class="badge bg-primary bg-opacity-10 text-primary border border-primary me-1"><%= descPlan %>% desc.</span>
+                                            <span class="badge bg-info bg-opacity-10 text-dark border border-info me-1"><%= diasPlan %> d</span>
+                                            <% if (reembPlan) { %>
+                                                <span class="badge bg-success bg-opacity-10 text-success border border-success">Reemb. 24h</span>
+                                            <% } else { %>
+                                                <span class="badge bg-secondary">Sin reemb.</span>
+                                            <% } %>
+                                        </td>
+
                                         <td>
                                             <% if (plan.getFechaBaja() != null) { %>
                                                 <span class="badge bg-danger">
@@ -174,7 +231,10 @@
                                                         title="Editar Plan"
                                                         data-codigo="<%= plan.getCodigo() %>"
                                                         data-nombre="<%= escaparAtributo(plan.getNombre()) %>"
-                                                        data-detalle="<%= escaparAtributo(plan.getDetalle()) %>">
+                                                        data-detalle="<%= escaparAtributo(plan.getDetalle()) %>"
+                                                        data-descuento="<%= descPlan %>"
+                                                        data-anticipacion="<%= diasPlan %>"
+                                                        data-reembolso="<%= reembPlan %>">
 
                                                     <i class="bi bi-pencil-square"></i>
                                                 </button>
@@ -229,7 +289,7 @@
                                 %>
 
                                     <tr>
-                                        <td colspan="5" class="text-center text-muted py-4">
+                                        <td colspan="6" class="text-center text-muted py-4">
                                             <i class="bi bi-inbox fs-2 d-block mb-2"></i>
                                             No hay tipos de plan registrados.
                                         </td>
@@ -256,13 +316,16 @@
     <script>
 
         // Cargar los datos del plan seleccionado en el formulario.
-        function cargarDatosEdicion(codigo, nombre, detalle) {
+        function cargarDatosEdicion(codigo, nombre, detalle, descuento, anticipacion, reembolso) {
 
             document.getElementById('codigoTipoPlan').value = codigo;
             document.getElementById('accionForm').value = 'editar';
 
             document.getElementById('nombre').value = nombre;
             document.getElementById('detalle').value = detalle;
+            document.getElementById('porcentajeDescuento').value = descuento;
+            document.getElementById('diasAnticipacionMax').value = anticipacion;
+            document.getElementById('reembolsoCancelacion24h').checked = (reembolso === 'true' || reembolso === true);
 
             // Actualizar título.
             document.getElementById('tituloFormulario').innerHTML =
@@ -296,7 +359,10 @@
                 cargarDatosEdicion(
                     this.dataset.codigo,
                     this.dataset.nombre,
-                    this.dataset.detalle
+                    this.dataset.detalle,
+                    this.dataset.descuento,
+                    this.dataset.anticipacion,
+                    this.dataset.reembolso
                 );
 
             });
@@ -312,6 +378,9 @@
 
             document.getElementById('nombre').value = '';
             document.getElementById('detalle').value = '';
+            document.getElementById('porcentajeDescuento').value = '0';
+            document.getElementById('diasAnticipacionMax').value = '7';
+            document.getElementById('reembolsoCancelacion24h').checked = true;
 
             document.getElementById('tituloFormulario').innerHTML =
                 '<i class="bi bi-tag-fill me-2"></i>Registrar Nuevo Plan';

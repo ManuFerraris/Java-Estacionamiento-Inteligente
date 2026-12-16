@@ -19,6 +19,26 @@ public class TipoPlanService {
         return valor == null || valor.trim().isEmpty();
     }
 
+    private void validarYNormalizarReglas(TipoPlan plan) {
+        if (plan.getPorcentajeDescuento() == null) {
+            plan.setPorcentajeDescuento(0);
+        }
+        if (plan.getPorcentajeDescuento() < 0 || plan.getPorcentajeDescuento() > 100) {
+            throw new IllegalArgumentException("El porcentaje de descuento debe estar entre 0 y 100.");
+        }
+
+        if (plan.getDiasAnticipacionMax() == null) {
+            plan.setDiasAnticipacionMax(7);
+        }
+        if (plan.getDiasAnticipacionMax() < 1 || plan.getDiasAnticipacionMax() > 365) {
+            throw new IllegalArgumentException("Los días máximos de anticipación deben estar entre 1 y 365.");
+        }
+
+        if (plan.getReembolsoCancelacion24h() == null) {
+            plan.setReembolsoCancelacion24h(Boolean.TRUE);
+        }
+    }
+
     public void registrarTipoPlan(TipoPlan nuevoTipoPlan) {
         if (nuevoTipoPlan == null) {
             throw new IllegalArgumentException("No se puede registrar un tipo de plan nulo.");
@@ -35,6 +55,8 @@ public class TipoPlanService {
         if (nuevoTipoPlan.getFechaBaja() != null) {
             throw new IllegalArgumentException("Un plan nuevo no puede registrarse con una fecha de baja.");
         }
+
+        validarYNormalizarReglas(nuevoTipoPlan);
 
         tipoPlanRepository.guardar(nuevoTipoPlan);
     }
@@ -72,6 +94,17 @@ public class TipoPlanService {
         if (esNuloOBlanco(planAActualizar.getDetalle())) {
             throw new IllegalArgumentException("El detalle del plan es obligatorio.");
         }
+
+        if (planAActualizar.getPorcentajeDescuento() == null) {
+            planAActualizar.setPorcentajeDescuento(planExistente.getPorcentajeDescuento());
+        }
+        if (planAActualizar.getDiasAnticipacionMax() == null) {
+            planAActualizar.setDiasAnticipacionMax(planExistente.getDiasAnticipacionMax());
+        }
+        if (planAActualizar.getReembolsoCancelacion24h() == null) {
+            planAActualizar.setReembolsoCancelacion24h(planExistente.getReembolsoCancelacion24h());
+        }
+        validarYNormalizarReglas(planAActualizar);
 
         planAActualizar.setFechaBaja(planExistente.getFechaBaja());
 

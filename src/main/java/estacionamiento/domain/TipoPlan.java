@@ -29,6 +29,15 @@ public class TipoPlan {
 	@Column(name="fecha_baja", nullable = true)
 	private LocalDate fechaBaja;
 
+	@Column(name="porcentaje_descuento", nullable = false)
+	private Integer porcentajeDescuento;
+
+	@Column(name="dias_anticipacion_max", nullable = false)
+	private Integer diasAnticipacionMax;
+
+	@Column(name="reembolso_cancelacion_24h", nullable = false)
+	private Boolean reembolsoCancelacion24h;
+
 	@OneToMany(mappedBy = "tipoPlan", targetEntity = Beneficio.class)
 	private List<Beneficio> beneficios;
 	
@@ -40,6 +49,14 @@ public class TipoPlan {
 		this.codigo = cod;
 		this.detalle = det;
 		this.fechaBaja = fechaBaja;
+	}
+
+	public TipoPlan(Integer cod, String nombre, String det, LocalDate fechaBaja,
+			Integer porcentajeDescuento, Integer diasAnticipacionMax, Boolean reembolsoCancelacion24h) {
+		this(cod, nombre, det, fechaBaja);
+		this.porcentajeDescuento = porcentajeDescuento;
+		this.diasAnticipacionMax = diasAnticipacionMax;
+		this.reembolsoCancelacion24h = reembolsoCancelacion24h;
 	}
 	
 	public Integer getCodigo() {
@@ -81,7 +98,29 @@ public class TipoPlan {
 	public void setBeneficios(List<Beneficio> beneficios) {
 		this.beneficios = beneficios;
 	}
-	
-	
+
+	public Integer getPorcentajeDescuento() {
+		return porcentajeDescuento;
+	}
+
+	public void setPorcentajeDescuento(Integer porcentajeDescuento) {
+		this.porcentajeDescuento = porcentajeDescuento;
+	}
+
+	public Integer getDiasAnticipacionMax() {
+		return diasAnticipacionMax;
+	}
+
+	public void setDiasAnticipacionMax(Integer diasAnticipacionMax) {
+		this.diasAnticipacionMax = diasAnticipacionMax;
+	}
+
+	public Boolean getReembolsoCancelacion24h() {
+		return reembolsoCancelacion24h;
+	}
+
+	public void setReembolsoCancelacion24h(Boolean reembolsoCancelacion24h) {
+		this.reembolsoCancelacion24h = reembolsoCancelacion24h;
+	}
 	
 }
