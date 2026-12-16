@@ -96,6 +96,23 @@ public class SuscripcionRepositoryMySQL implements SuscripcionRepository {
         }
     }
 
+    @Override
+    public List<Suscripcion> obtenerPorEstado(EstadoSuscripcion estado) {
+        EntityManager em = emf.createEntityManager();
+        try {
+            String jpql = "SELECT s FROM Suscripcion s " +
+                          "JOIN FETCH s.usuario " +
+                          "JOIN FETCH s.tipoPlan " +
+                          "WHERE s.estado = :estado " +
+                          "ORDER BY s.id.fechaDesde ASC";
+            return em.createQuery(jpql, Suscripcion.class)
+                     .setParameter("estado", estado)
+                     .getResultList();
+        } finally {
+            em.close();
+        }
+    }
+
 	@Override
 	public void eliminar(int codigoTP, int numeroUsuario, LocalDateTime fechaDesde) {
 		// Como para auditoria no lo vamos a usar, simplemente lo nombramos aqui para mantener consistencia.

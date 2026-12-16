@@ -2,7 +2,9 @@ package estacionamiento.service;
 
 import java.util.concurrent.CompletableFuture;
 
+import estacionamiento.domain.PagoSuscripcion;
 import estacionamiento.domain.Reserva;
+import estacionamiento.domain.Suscripcion;
 import estacionamiento.domain.Usuario;
 import estacionamiento.domain.Vehiculo;
 import estacionamiento.util.AppLogger;
@@ -292,5 +294,77 @@ public class NotificacionService {
         if (mailAlt != null && !mailAlt.trim().isEmpty() && !mailAlt.trim().equalsIgnoreCase(usuario.getMail())) {
             enviarCorreoAsync(mailAlt.trim(), asunto, cuerpo, "Recuperación de Contraseña (Alternativo)");
         }
+    }
+
+    public void enviarAvisoVencimientoProximoSuscripcion(Suscripcion suscripcion, long diasRestantes) {
+        if (suscripcion == null || suscripcion.getUsuario() == null) {
+            throw new IllegalArgumentException("No se encontró la suscripción o usuario para notificar.");
+        }
+
+        Usuario usuario = suscripcion.getUsuario();
+        String nombrePlan = (suscripcion.getTipoPlan() != null) ? suscripcion.getTipoPlan().getNombre() : "Suscripción";
+        String fechaVencimientoStr = (suscripcion.getFechaHasta() != null)
+                ? suscripcion.getFechaHasta().format(FORMATO_FECHA)
+                : "-";
+
+        String asunto = "Recordatorio MR Estacionamiento: Tu plan " + nombrePlan + " vence en " + diasRestantes + " día(s)";
+        String cuerpo = "Hola " + usuario.getNombre() + ",\n\n"
+                + "Te recordamos que tu ciclo actual del plan " + nombrePlan
+                + " finaliza el " + fechaVencimientoStr + " (en " + diasRestantes + " día(s)).\n\n"
+                + "Al finalizar el período se renovará automáticamente tu ciclo mensual y se emitirá la factura correspondiente.\n"
+                + "Si deseás cambiar o cancelar tu suscripción, podés gestionarlo desde 'Mis Suscripciones'.\n\n"
+                + "Saludos,\n"
+                + "Municipalidad de Rosario - Estacionamiento Inteligente";
+
+        enviarCorreoAsync(usuario.getMail(), asunto, cuerpo, "Aviso Vencimiento Próximo Suscripción");
+    }
+
+    public void enviarAvisoNuevaFacturaSuscripcion(Suscripcion suscripcion, PagoSuscripcion comprobante) {
+        if (suscripcion == null || suscripcion.getUsuario() == null || comprobante == null) {
+            throw new IllegalArgumentException("Datos incompletos para notificar emisión de factura de suscripción.");
+        }
+
+        Usuario usuario = suscripcion.getUsuario();
+        String nombrePlan = (suscripcion.getTipoPlan() != null) ? suscripcion.getTipoPlan().getNombre() : "Suscripción";
+        String nuevaVigenciaStr = (suscripcion.getFechaHasta() != null)
+                ? suscripcion.getFechaHasta().format(FORMATO_FECHA)
+                : "-";
+
+        String asunto = "Nueva Factura Disponible - Plan " + nombrePlan + " (MR Estacionamiento)";
+        String cuerpo = "Hola " + usuario.getNombre() + ",\n\n"
+                + "Tu suscripción al plan " + nombrePlan + " fue renovada con vigencia hasta el " + nuevaVigenciaStr + ".\n\n"
+                + "Detalle del comprobante emitido:\n"
+                + "- Importe: $" + comprobante.getMonto() + "\n"
+                + "- Estado: PENDIENTE\n"
+                + "- Plazo de pago: 5 días corridos desde la emisión\n\n"
+                + "Podés abonar tu cuota desde la sección 'Mis Suscripciones' con Mercado Pago o de forma presencial en oficina.\n\n"
+                + "Saludos,\n"
+                + "Municipalidad de Rosario - Estacionamiento Inteligente";
+
+        enviarCorreoAsync(usuario.getMail(), asunto, cuerpo, "Emisión Factura Suscripción");
+    }
+
+    public void enviarAvisoSuscripcionVencida(Suscripcion suscripcion, PagoSuscripcion comprobanteVencido) {
+        if (suscripcion == null || suscripcion.getUsuario() == null) {
+            throw new IllegalArgumentException("No se encontró la suscripción o usuario para notificar mora.");
+        }
+
+        Usuario usuario = suscripcion.getUsuario();
+        String nombrePlan = (suscripcion.getTipoPlan() != null) ? suscripcion.getTipoPlan().getNombre() : "Suscripción";
+        String montoStr = (comprobanteVencido != null && comprobanteVencido.getMonto() != null)
+                ? "$" + comprobanteVencido.getMonto()
+                : "pendiente";
+
+        String asunto = "Suscripción Suspendida por Mora - Plan " + nombrePlan + " (MR Estacionamiento)";
+        String cuerpo = "Hola " + usuario.getNombre() + ",\n\n"
+                + "Te informamos que tu suscripción al plan " + nombrePlan
+                + " pasó a estado VENCIDA al haberse superado el período de gracia de 5 días corridos sin registrar el pago del comprobante ("
+                + montoStr + ").\n\n"
+                + "Mientras la suscripción permanezca vencida, los beneficios asociados al plan estarán suspendidos. "
+                + "Para regularizar tu situación, comunicate con la oficina municipal o gestioná una nueva suscripción.\n\n"
+                + "Saludos,\n"
+                + "Municipalidad de Rosario - Estacionamiento Inteligente";
+
+        enviarCorreoAsync(usuario.getMail(), asunto, cuerpo, "Aviso Suscripción Vencida por Mora");
     }
 }

@@ -1,9 +1,15 @@
 package estacionamiento.service;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
+import estacionamiento.dto.ResultadoBatchSuscripcionesDTO;
 import estacionamiento.repository.mysql.CocheraTipoEstadiaRepositoryMySQL;
 import estacionamiento.repository.mysql.LugarRepositoryMySQL;
 import estacionamiento.repository.mysql.PagoRepositoryMySQL;
@@ -25,8 +31,31 @@ import jakarta.servlet.annotation.WebListener;
 @WebListener
 public class ProgramadorTareasListener implements ServletContextListener {
 
+    private static final ZoneId ZONA_ARGENTINA = ZoneId.of("America/Argentina/Buenos_Aires");
+    private static final LocalTime HORA_BATCH_SUSCRIPCIONES = LocalTime.of(0, 5);
+
     private ScheduledExecutorService scheduler;
     private ReservaService reservaService;
+    private SuscripcionService suscripcionService;
+
+    /**
+     * Calcula los segundos de espera inicial desde {@code ahora} hasta la próxima
+     * ocurrencia de {@code horaObjetivo} en la misma zona horaria.
+     * Si la hora objetivo ya ocurrió (o coincide exactamente con {@code ahora}),
+     * programa la ejecución para el día siguiente.
+     */
+    public static long calcularDelayInicialSegundos(ZonedDateTime ahora, LocalTime horaObjetivo) {
+        if (ahora == null || horaObjetivo == null) {
+            throw new IllegalArgumentException("La fecha/hora actual y la hora objetivo son obligatorias.");
+        }
+        ZonedDateTime proximaEjecucion = ahora.toLocalDate()
+                .atTime(horaObjetivo)
+                .atZone(ahora.getZone());
+        if (!proximaEjecucion.isAfter(ahora)) {
+            proximaEjecucion = proximaEjecucion.plusDays(1);
+        }
+        return Duration.between(ahora, proximaEjecucion).getSeconds();
+    }
 
     @Override
     public void contextInitialized(ServletContextEvent sce) {
@@ -47,31 +76,54 @@ public class ProgramadorTareasListener implements ServletContextListener {
         PagoSuscripcionRepositoryMySQL pagoSuscRepo = new PagoSuscripcionRepositoryMySQL();
         
         NotificacionService notifService = new NotificacionService();
-        SuscripcionService suscripcionService = new SuscripcionService(
-            suscripcionRepo, usuarioRepo, tipoPlanRepo, precioHistRepo, pagoSuscRepo
+        this.suscripcionService = new SuscripcionService(
+            suscripcionRepo, usuarioRepo, tipoPlanRepo, precioHistRepo, pagoSuscRepo,
+            notifService, Clock.system(ZONA_ARGENTINA)
         ); 
 
         this.reservaService = new ReservaService(
             reservaRepo, lugarRepo, vehiculoRepo, usuarioRepo, tipoEstadiaRepo, 
-            precioRepo, suscripcionService, pagoRepo, notifService,
+            precioRepo, this.suscripcionService, pagoRepo, notifService,
             new CocheraTipoEstadiaRepositoryMySQL()
         );
 
-        // Creamos el hilo programado (Pool de 1 hilo)
-        scheduler = Executors.newSingleThreadScheduledExecutor();
+        // Pool de 2 hilos: evita que el batch diario de suscripciones bloquee las alertas de reservas
+        scheduler = Executors.newScheduledThreadPool(2);
 
-        // Le decimos qué hacer y cada cuánto tiempo
+        // Tarea 1: Alertas y cancelaciones de reservas cada 1 minuto
         Runnable tareaAlertas = () -> {
             try {
                 reservaService.notificarAlertasDeTiempo(); 
                 reservaService.cancelarReservasNoPagadasPorVencer();
-            } catch (Exception e) {
-                AppLogger.error("Error en tarea programada de reservas", e);
+            } catch (Throwable t) {
+                Exception ex = (t instanceof Exception) ? (Exception) t : new Exception(t);
+                AppLogger.error("Error en tarea programada de reservas", ex);
+            }
+        };
+        scheduler.scheduleAtFixedRate(tareaAlertas, 2, 1, TimeUnit.MINUTES);
+
+        // Tarea 2: Batch diario de suscripciones y facturación a las 00:05 hora Argentina
+        Runnable tareaBatchSuscripciones = () -> {
+            try {
+                ResultadoBatchSuscripcionesDTO resultado = suscripcionService.ejecutarProcesoBatchDiario();
+                AppLogger.info("[BATCH SUSCRIPCIONES] Ejecución diaria finalizada: " + resultado);
+            } catch (Throwable t) {
+                Exception ex = (t instanceof Exception) ? (Exception) t : new Exception(t);
+                AppLogger.error("Error fatal en batch diario de suscripciones", ex);
             }
         };
 
-        // Ejecuta la tarea: Arranca a los 0 minutos, y se repite cada 1 minuto
-        scheduler.scheduleAtFixedRate(tareaAlertas, 2, 1, TimeUnit.MINUTES);
+        long delayInicialSegundos = calcularDelayInicialSegundos(
+            ZonedDateTime.now(ZONA_ARGENTINA),
+            HORA_BATCH_SUSCRIPCIONES
+        );
+        scheduler.scheduleAtFixedRate(
+            tareaBatchSuscripciones,
+            delayInicialSegundos,
+            TimeUnit.DAYS.toSeconds(1),
+            TimeUnit.SECONDS
+        );
+        AppLogger.info("[SISTEMA] Batch diario de suscripciones programado a las 00:05 AR (próxima ejecución en " + delayInicialSegundos + " s).");
     }
 
     @Override

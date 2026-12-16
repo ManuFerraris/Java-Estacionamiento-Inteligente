@@ -71,6 +71,13 @@ public class SuscripcionRepositoryMemoria implements SuscripcionRepository {
         return null; // Retorna null si el usuario no tiene ninguna activa
     }
 
+    @Override
+    public List<Suscripcion> obtenerPorEstado(EstadoSuscripcion estado) {
+        return this.baseDeDatosMemoria.stream()
+                .filter(s -> s.getEstado() == estado)
+                .toList();
+    }
+
 	@Override
 	public void eliminar(int codigoTP, int numeroUsuario, LocalDateTime fechaDesde) {
 		// Aqui si lo podemos implementar, total cuanto mucho hacemos tests y todo en memoria.		
