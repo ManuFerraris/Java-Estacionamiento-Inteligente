@@ -71,6 +71,9 @@ public class TipoPlanServlet extends HttpServlet {
                     TipoPlan planEditado = new TipoPlan();
                     planEditado.setNombre(request.getParameter("nombre"));
                     planEditado.setDetalle(request.getParameter("detalle"));
+                    planEditado.setPorcentajeDescuento(parseEnteroOpcional(request.getParameter("porcentajeDescuento"), 0));
+                    planEditado.setDiasAnticipacionMax(parseEnteroOpcional(request.getParameter("diasAnticipacionMax"), 7));
+                    planEditado.setReembolsoCancelacion24h(request.getParameter("reembolsoCancelacion24h") != null);
                     
                     tipoPlanService.actualizarTipoPlan(codigoEditar, planEditado);
                     request.getSession().setAttribute("exito", "Plan actualizado correctamente.");
@@ -81,6 +84,9 @@ public class TipoPlanServlet extends HttpServlet {
                     TipoPlan nuevoPlan = new TipoPlan();
                     nuevoPlan.setNombre(request.getParameter("nombre"));
                     nuevoPlan.setDetalle(request.getParameter("detalle"));
+                    nuevoPlan.setPorcentajeDescuento(parseEnteroOpcional(request.getParameter("porcentajeDescuento"), 0));
+                    nuevoPlan.setDiasAnticipacionMax(parseEnteroOpcional(request.getParameter("diasAnticipacionMax"), 7));
+                    nuevoPlan.setReembolsoCancelacion24h(request.getParameter("reembolsoCancelacion24h") != null);
                     
                     tipoPlanService.registrarTipoPlan(nuevoPlan);
                     request.getSession().setAttribute("exito", "El plan fue registrado correctamente.");
@@ -96,6 +102,17 @@ public class TipoPlanServlet extends HttpServlet {
         	AppLogger.error("Error inesperado en la gestión de tipos de planes (acción: " + request.getParameter("accion") + ")", e);
             request.setAttribute("error", "Error inesperado: " + e.getMessage());
             doGet(request, response);
+        }
+    }
+
+    private Integer parseEnteroOpcional(String valor, int valorPorDefecto) {
+        if (valor == null || valor.trim().isEmpty()) {
+            return valorPorDefecto;
+        }
+        try {
+            return Integer.parseInt(valor.trim());
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Los parámetros numéricos del plan deben ser números enteros válidos.");
         }
     }
 }

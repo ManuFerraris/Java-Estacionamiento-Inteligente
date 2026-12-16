@@ -56,8 +56,11 @@ public class ReservaRepositoryMySQL implements ReservaRepository {
                 .getSingleResult();
             
             // INICIALIZACIÓN FORZADA (ANTI-LAZY)
-            // Como la conexión sigue abierta, le pedimos un dato al Pago 
-            // para que Hibernate lo traiga a la memoria real y no sea un Proxy fantasma.
+            // Como la conexión sigue abierta, le pedimos un dato a ambos Pagos
+            // para que Hibernate los traiga a memoria real y no queden como Proxies fantasma.
+            if (reservaEncontrada.getPagoSenia() != null) {
+                reservaEncontrada.getPagoSenia().getEstado();
+            }
             if (reservaEncontrada.getPagoSaldo() != null) {
                 reservaEncontrada.getPagoSaldo().getEstado();
             }

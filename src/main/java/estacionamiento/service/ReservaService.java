@@ -1,6 +1,8 @@
 package estacionamiento.service;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.Duration;
 import java.time.ZoneId;
@@ -12,10 +14,13 @@ import estacionamiento.domain.EstadoPago;
 import estacionamiento.domain.EstadoReserva;
 import estacionamiento.domain.Reserva;
 import estacionamiento.domain.claves.ReservaId;
+import estacionamiento.dto.PoliticaReservaPlanDTO;
+import estacionamiento.dto.ResultadoCancelacionDTO;
 import estacionamiento.dto.SalidaDTO;
 import estacionamiento.domain.Suscripcion;
 import estacionamiento.domain.TipoEstadia;
 import estacionamiento.domain.TipoPago;
+import estacionamiento.domain.TipoPlan;
 import estacionamiento.domain.Usuario;
 import estacionamiento.domain.Vehiculo;
 import estacionamiento.domain.Lugar;
@@ -32,6 +37,12 @@ import java.time.temporal.ChronoUnit;
 
 public class ReservaService {
 
+    public static final ZoneId ZONA_ARGENTINA = ZoneId.of("America/Argentina/Buenos_Aires");
+    public static final int DIAS_ANTICIPACION_SIN_PLAN = 2; // 48 horas
+    public static final int DIAS_ANTICIPACION_BASICO_DEFAULT = 7;
+    public static final int DIAS_ANTICIPACION_SUPERIOR_DEFAULT = 30;
+    public static final int HORAS_ANTICIPACION_REEMBOLSO = 24;
+
 	private final ReservaRepository reservaRepository;
     private final LugarRepository lugarRepository;
     private final VehiculoRepository vehiculoRepository;
@@ -42,6 +53,7 @@ public class ReservaService {
     private final PagoRepository pagoRepository;
     private final PagoService pagoService;
     private final CocheraTipoEstadiaRepository cocheraTipoEstadiaRepository;
+    private final Clock clock;
     private NotificacionService notificacionService = new NotificacionService();
     private static final ConcurrentHashMap<Integer, Object> LOCKS_COCHERA = new ConcurrentHashMap<>();
  
@@ -56,6 +68,33 @@ public class ReservaService {
             PagoRepository pagoRepository,
             NotificacionService notificacionService,
             CocheraTipoEstadiaRepository cocheraTipoEstadiaRepository) {
+        this(
+            reservaRepository,
+            lugarRepository,
+            vehiculoRepository,
+            usuarioRepository,
+            tipoEstadiaRepository,
+            precioRepository,
+            suscripcionService,
+            pagoRepository,
+            notificacionService,
+            cocheraTipoEstadiaRepository,
+            Clock.system(ZONA_ARGENTINA)
+        );
+    }
+
+    public ReservaService(
+            ReservaRepository reservaRepository,
+            LugarRepository lugarRepository,
+            VehiculoRepository vehiculoRepository,
+            UsuarioRepository usuarioRepository,
+            TipoEstadiaRepository tipoEstadiaRepository,
+            PrecioHistoricoTVRepository precioRepository,
+            SuscripcionService suscripcionService,
+            PagoRepository pagoRepository,
+            NotificacionService notificacionService,
+            CocheraTipoEstadiaRepository cocheraTipoEstadiaRepository,
+            Clock clock) {
     	this.reservaRepository = reservaRepository;
         this.lugarRepository = lugarRepository;
         this.vehiculoRepository = vehiculoRepository;
@@ -67,6 +106,90 @@ public class ReservaService {
         this.pagoService = new PagoService(pagoRepository);
         this.notificacionService = (notificacionService != null) ? notificacionService : new NotificacionService();
         this.cocheraTipoEstadiaRepository = cocheraTipoEstadiaRepository;
+        this.clock = (clock != null) ? clock : Clock.system(ZONA_ARGENTINA);
+    }
+
+    public PoliticaReservaPlanDTO obtenerPoliticaReservaParaUsuario(Integer numeroUsuario) {
+        Suscripcion activa = (numeroUsuario != null && suscripcionService != null)
+                ? suscripcionService.obtenerActivaPorUsuario(numeroUsuario)
+                : null;
+        return resolverPoliticaDesdeSuscripcion(activa);
+    }
+
+    private PoliticaReservaPlanDTO resolverPoliticaDesdeSuscripcion(Suscripcion suscripcionActiva) {
+        if (suscripcionActiva == null || suscripcionActiva.getTipoPlan() == null) {
+            return new PoliticaReservaPlanDTO(
+                false,
+                "Sin suscripción",
+                0,
+                DIAS_ANTICIPACION_SIN_PLAN,
+                false
+            );
+        }
+
+        TipoPlan plan = suscripcionActiva.getTipoPlan();
+        String nombrePlan = (plan.getNombre() != null) ? plan.getNombre() : "Suscripción";
+        String nombreUpper = nombrePlan.toUpperCase();
+
+        int porcentajeDescuento;
+        if (plan.getPorcentajeDescuento() != null) {
+            porcentajeDescuento = Math.max(0, Math.min(100, plan.getPorcentajeDescuento()));
+        } else if (nombreUpper.contains("PREMIUM")) {
+            porcentajeDescuento = 100;
+        } else if (nombreUpper.contains("MEDIUM") || nombreUpper.contains("INTERMED")) {
+            porcentajeDescuento = 20;
+        } else if (nombreUpper.contains("BASIC") || nombreUpper.contains("BÁSIC")) {
+            porcentajeDescuento = 10;
+        } else {
+            porcentajeDescuento = 0;
+        }
+
+        int diasAnticipacionMax;
+        if (plan.getDiasAnticipacionMax() != null && plan.getDiasAnticipacionMax() > 0) {
+            diasAnticipacionMax = plan.getDiasAnticipacionMax();
+        } else if (nombreUpper.contains("PREMIUM") || nombreUpper.contains("MEDIUM") || nombreUpper.contains("INTERMED")) {
+            diasAnticipacionMax = DIAS_ANTICIPACION_SUPERIOR_DEFAULT;
+        } else {
+            diasAnticipacionMax = DIAS_ANTICIPACION_BASICO_DEFAULT;
+        }
+
+        boolean reembolso24h = (plan.getReembolsoCancelacion24h() != null)
+                ? plan.getReembolsoCancelacion24h()
+                : true;
+
+        return new PoliticaReservaPlanDTO(
+            true,
+            nombrePlan,
+            porcentajeDescuento,
+            diasAnticipacionMax,
+            reembolso24h
+        );
+    }
+
+    public void validarVentanaAnticipacion(Integer numeroUsuario, LocalDateTime fechaDesde) {
+        PoliticaReservaPlanDTO politica = obtenerPoliticaReservaParaUsuario(numeroUsuario);
+        validarVentanaAnticipacion(politica, fechaDesde);
+    }
+
+    private void validarVentanaAnticipacion(PoliticaReservaPlanDTO politica, LocalDateTime fechaDesde) {
+        if (fechaDesde == null) {
+            throw new IllegalArgumentException("La fecha de ingreso es obligatoria.");
+        }
+        LocalDateTime ahora = LocalDateTime.now(clock);
+        LocalDateTime limiteMaximo = ahora.plusHours(politica.getHorasAnticipacionMax());
+
+        if (fechaDesde.isAfter(limiteMaximo)) {
+            if (!politica.isTieneSuscripcionActiva()) {
+                throw new IllegalArgumentException(
+                    "Los clientes sin suscripción pueden reservar con hasta 48 horas (2 días) de anticipación. " +
+                    "Contratá un Plan Básico (hasta 7 días) o Medium/Premium (hasta 30 días)."
+                );
+            }
+            throw new IllegalArgumentException(
+                "Tu plan " + politica.getNombrePlan() + " permite reservar con hasta " +
+                politica.getDiasAnticipacionMax() + " días de anticipación."
+            );
+        }
     }
     
     private void validarRangoFechas(LocalDateTime fechaDesde, LocalDateTime fechaHasta) {
@@ -148,7 +271,11 @@ public class ReservaService {
             throw new IllegalArgumentException("El usuario no existe.");
         }
 
-        BigDecimal montoFinal = calcularMontoConBeneficios(numeroUsuario, vehiculo);
+        // Validación de ventana máxima de anticipación según suscripción activa
+        PoliticaReservaPlanDTO politicaPlan = obtenerPoliticaReservaParaUsuario(numeroUsuario);
+        validarVentanaAnticipacion(politicaPlan, fechaDesde);
+
+        BigDecimal montoFinal = calcularMontoConBeneficios(politicaPlan, vehiculo);
 
         ReservaId id = new ReservaId(patente, numeroUsuario, idTipoEstadia, fechaDesde);
         Reserva nuevaReserva;
@@ -321,26 +448,24 @@ public class ReservaService {
         reservaRepository.actualizar(reserva);
     }
 
-    private BigDecimal calcularMontoConBeneficios(Integer numeroUsuario, Vehiculo vehiculo) {
+    private BigDecimal calcularMontoConBeneficios(PoliticaReservaPlanDTO politica, Vehiculo vehiculo) {
         BigDecimal precioBase = precioRepository.obtenerPrecioVigente(vehiculo.getTipoVehiculo().getNumero());
         
         if (precioBase == null) {
             throw new IllegalArgumentException("No hay un cuadro tarifario vigente para este tipo de vehículo.");
         }
 
-        Suscripcion suscripcionActiva = suscripcionService.obtenerActivaPorUsuario(numeroUsuario);
-
-        if (suscripcionActiva != null) {
-            String plan = suscripcionActiva.getTipoPlan().getNombre().toUpperCase();
-            
-            if (plan.equals("PREMIUM")) {
-                return BigDecimal.ZERO; 
-            } else if (plan.equals("MEDIUM")) {
-                return precioBase.multiply(new BigDecimal("0.80"));
-            }
+        int porcentajeDescuento = (politica != null) ? politica.getPorcentajeDescuento() : 0;
+        if (porcentajeDescuento >= 100) {
+            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        }
+        if (porcentajeDescuento <= 0) {
+            return precioBase.setScale(2, RoundingMode.HALF_UP);
         }
 
-        return precioBase;
+        BigDecimal factor = BigDecimal.valueOf(100 - porcentajeDescuento)
+                .divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP);
+        return precioBase.multiply(factor).setScale(2, RoundingMode.HALF_UP);
     }
 
     // Calcula el saldo restante según la duración total de la reserva
@@ -564,7 +689,7 @@ public class ReservaService {
     	return reservaRepository.obtenerActivasPorCochera(codigoCochera);
     }
     
-    public void cancelarReservaCliente(String patente, int idUsuario, int idTipoEstadia, LocalDateTime fechaDesde) {
+    public ResultadoCancelacionDTO cancelarReservaCliente(String patente, int idUsuario, int idTipoEstadia, LocalDateTime fechaDesde) {
     	ReservaId id = new ReservaId(patente, idUsuario, idTipoEstadia, fechaDesde);
     	Reserva reserva = reservaRepository.buscarPorClave(id);
     	
@@ -575,11 +700,54 @@ public class ReservaService {
         if (reserva.getEstado() != EstadoReserva.PENDIENTE) {
             throw new IllegalArgumentException("Solo se pueden cancelar reservas que todavía estén en estado PENDIENTE.");
         }
+
+        PoliticaReservaPlanDTO politica = obtenerPoliticaReservaParaUsuario(idUsuario);
+        LocalDateTime ahora = LocalDateTime.now(clock);
+        boolean cumpleAnticipacion24h = !ahora.plusHours(HORAS_ANTICIPACION_REEMBOLSO)
+                .isAfter(reserva.getId().getFechaDesde());
+
+        // Anulamos saldo pendiente si existiera
+        Pago pagoSaldo = reserva.getPagoSaldo();
+        if (pagoSaldo != null && pagoSaldo.getEstado() == EstadoPago.PENDIENTE) {
+            pagoSaldo.setEstado(EstadoPago.CANCELADO);
+            pagoRepository.actualizar(pagoSaldo);
+        }
+
+        boolean seniaReembolsable = false;
+        BigDecimal montoReembolsable = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+
+        Pago pagoSenia = reserva.getPagoSenia();
+        if (pagoSenia != null) {
+            if (pagoSenia.getEstado() == EstadoPago.PENDIENTE) {
+                pagoSenia.setEstado(EstadoPago.CANCELADO);
+                pagoRepository.actualizar(pagoSenia);
+            } else if ((pagoSenia.getEstado() == EstadoPago.APROBADO || pagoSenia.getEstado() == EstadoPago.PAGADO)
+                    && !pagoService.esBonificado(pagoSenia)
+                    && pagoSenia.getMonto() != null
+                    && pagoSenia.getMonto().compareTo(BigDecimal.ZERO) > 0) {
+                if (politica.isTieneSuscripcionActiva()
+                        && politica.isReembolsoCancelacion24h()
+                        && cumpleAnticipacion24h) {
+                    pagoSenia.setEstado(EstadoPago.REEMBOLSABLE);
+                    pagoRepository.actualizar(pagoSenia);
+                    seniaReembolsable = true;
+                    montoReembolsable = pagoSenia.getMonto().setScale(2, RoundingMode.HALF_UP);
+                }
+            }
+        }
         
         reserva.setEstado(EstadoReserva.CANCELADA);
         reservaRepository.actualizar(reserva);
         
-        notificacionService.enviarNotificacionCancelacion(reserva);
+        notificacionService.enviarNotificacionCancelacion(reserva, seniaReembolsable, montoReembolsable);
+
+        String mensaje = seniaReembolsable
+                ? "La reserva para el vehículo " + patente + " fue cancelada. Por tu plan " + politica.getNombrePlan()
+                    + " y cancelar con al menos 24 hs de anticipación, tu seña de $" + montoReembolsable
+                    + " quedó acreditada como reembolsable / saldo a favor."
+                : "La reserva para el vehículo " + patente + " fue cancelada correctamente.";
+
+        return new ResultadoCancelacionDTO(seniaReembolsable, montoReembolsable, mensaje);
     }
     
     //Logica para pagar la deuda con MP (osea, una reserva con recargo por excederse del tiempo permitido).

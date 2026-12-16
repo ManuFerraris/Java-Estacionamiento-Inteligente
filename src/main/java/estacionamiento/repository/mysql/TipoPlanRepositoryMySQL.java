@@ -75,6 +75,15 @@ public class TipoPlanRepositoryMySQL implements TipoPlanRepository{
         		tpExistente.setNombre(tpNuevosDatos.getNombre());
                 tpExistente.setDetalle(tpNuevosDatos.getDetalle());
                 tpExistente.setFechaBaja(tpNuevosDatos.getFechaBaja());
+                if (tpNuevosDatos.getPorcentajeDescuento() != null) {
+                    tpExistente.setPorcentajeDescuento(tpNuevosDatos.getPorcentajeDescuento());
+                }
+                if (tpNuevosDatos.getDiasAnticipacionMax() != null) {
+                    tpExistente.setDiasAnticipacionMax(tpNuevosDatos.getDiasAnticipacionMax());
+                }
+                if (tpNuevosDatos.getReembolsoCancelacion24h() != null) {
+                    tpExistente.setReembolsoCancelacion24h(tpNuevosDatos.getReembolsoCancelacion24h());
+                }
                 em.merge(tpExistente);
                 tx.commit();
         	}else {
