@@ -1,12 +1,15 @@
 package estacionamiento.servlet;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 
 import estacionamiento.domain.Usuario;
 import estacionamiento.domain.Suscripcion;
 import estacionamiento.domain.PagoSuscripcion;
 import estacionamiento.domain.TipoPlan;
+import estacionamiento.dto.ResultadoCambioPlanDTO;
 
 import estacionamiento.repository.mysql.SuscripcionRepositoryMySQL;
 import estacionamiento.repository.mysql.UsuarioRepositoryMySQL;
@@ -68,6 +71,9 @@ public class MisSuscripcionesServlet extends HttpServlet {
             List<TipoPlan> planes = tipoPlanService.obtenerTodosLosTiposDePlan();
             request.setAttribute("listaPlanes", planes);
 
+            Map<Integer, BigDecimal> preciosVigentes = suscripcionService.obtenerPreciosVigentesPorPlan();
+            request.setAttribute("preciosVigentesPorPlan", preciosVigentes);
+
             request.getRequestDispatcher("/WEB-INF/views/misSuscripciones.jsp").forward(request, response);
             
         } catch (Exception e) {
@@ -89,21 +95,28 @@ public class MisSuscripcionesServlet extends HttpServlet {
         try {
             if ("contratar".equals(accion)) {
                 int codigoPlan = Integer.parseInt(request.getParameter("codigoPlan"));
-                
-                // Llama exactamente al método. Cancela la anterior, da de alta y genera la factura
-                suscripcionService.registrarOActualizarSuscripcion(cliente.getNumero(), codigoPlan);
-                request.getSession().setAttribute("exito", "¡Plan procesado con éxito! Realiza el pago para activarlo.");
-            
+                ResultadoCambioPlanDTO resultado = suscripcionService.cambiarOContratarPlan(
+                    cliente.getNumero(), codigoPlan
+                );
+                request.getSession().setAttribute("exito", resultado.getMensaje());
+
+            } else if ("cancelarDowngrade".equals(accion)) {
+                suscripcionService.cancelarDowngradeProgramado(cliente.getNumero());
+                request.getSession().setAttribute(
+                    "exito",
+                    "El cambio de plan programado fue cancelado. Mantendrás tu plan actual en el próximo ciclo."
+                );
+
             } else if ("pagar".equals(accion)) {
             	Integer idPagoSuscripcion = Integer.parseInt(request.getParameter("idPagoSuscripcion"));
-            	// Buscamos el comprobante en la base de datos
                 PagoSuscripcion pago = pagoService.buscarComprobanteValidado(idPagoSuscripcion);
+                if (pago.getSuscripcion() == null
+                        || pago.getSuscripcion().getUsuario() == null
+                        || !pago.getSuscripcion().getUsuario().getNumero().equals(cliente.getNumero())) {
+                    throw new IllegalArgumentException("No tenés permisos para abonar el comprobante solicitado.");
+                }
                 
-                // Generamos el link
                 String linkMercadoPago = mpService.crearPreferenciaSuscripcion(pago);
-                
-                // Redirijo al ciudadano a pagar
-                System.out.println("Link de mercado pago generado en nustro mpService: " + linkMercadoPago);
                 response.sendRedirect(linkMercadoPago);
                 return;
             }

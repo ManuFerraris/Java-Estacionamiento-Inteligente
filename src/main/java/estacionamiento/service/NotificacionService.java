@@ -1,10 +1,12 @@
 package estacionamiento.service;
 
+import java.math.BigDecimal;
 import java.util.concurrent.CompletableFuture;
 
 import estacionamiento.domain.PagoSuscripcion;
 import estacionamiento.domain.Reserva;
 import estacionamiento.domain.Suscripcion;
+import estacionamiento.domain.TipoPlan;
 import estacionamiento.domain.Usuario;
 import estacionamiento.domain.Vehiculo;
 import estacionamiento.util.AppLogger;
@@ -366,5 +368,70 @@ public class NotificacionService {
                 + "Municipalidad de Rosario - Estacionamiento Inteligente";
 
         enviarCorreoAsync(usuario.getMail(), asunto, cuerpo, "Aviso Suscripción Vencida por Mora");
+    }
+
+    public void enviarAvisoUpgradeSuscripcion(
+            Suscripcion nuevaSuscripcion,
+            String nombrePlanAnterior,
+            BigDecimal montoProrrateado,
+            long diasRestantes) {
+        if (nuevaSuscripcion == null || nuevaSuscripcion.getUsuario() == null) {
+            throw new IllegalArgumentException("Datos incompletos para notificar upgrade de suscripción.");
+        }
+
+        Usuario usuario = nuevaSuscripcion.getUsuario();
+        String nombrePlanNuevo = (nuevaSuscripcion.getTipoPlan() != null)
+                ? nuevaSuscripcion.getTipoPlan().getNombre()
+                : "Nuevo Plan";
+        String vigenciaStr = (nuevaSuscripcion.getFechaHasta() != null)
+                ? nuevaSuscripcion.getFechaHasta().format(FORMATO_FECHA)
+                : "-";
+
+        boolean tieneCargo = montoProrrateado != null && montoProrrateado.compareTo(BigDecimal.ZERO) > 0;
+        String detallePago = tieneCargo
+                ? "- Diferencia prorrateada (" + diasRestantes + " días restantes): $" + montoProrrateado
+                  + "\n- Estado del comprobante: PENDIENTE (disponible en 'Mis Suscripciones')\n"
+                : "- Diferencia a abonar en el ciclo actual: $0.00 (sin cargo adicional)\n";
+
+        String asunto = "Cambio de Plan Aplicado - Ahora tenés " + nombrePlanNuevo + " (MR Estacionamiento)";
+        String cuerpo = "Hola " + usuario.getNombre() + ",\n\n"
+                + "Tu cambio de plan de " + (nombrePlanAnterior != null ? nombrePlanAnterior : "tu plan anterior")
+                + " a " + nombrePlanNuevo + " ya se encuentra activo.\n\n"
+                + "Detalle de la operación:\n"
+                + "- Plan vigente: " + nombrePlanNuevo + "\n"
+                + "- Vigencia del ciclo actual: hasta el " + vigenciaStr + "\n"
+                + detallePago + "\n"
+                + "Saludos,\n"
+                + "Municipalidad de Rosario - Estacionamiento Inteligente";
+
+        enviarCorreoAsync(usuario.getMail(), asunto, cuerpo, "Aviso Upgrade Suscripción");
+    }
+
+    public void enviarAvisoDowngradeProgramado(Suscripcion suscripcionActual, TipoPlan planSiguiente) {
+        if (suscripcionActual == null || suscripcionActual.getUsuario() == null || planSiguiente == null) {
+            throw new IllegalArgumentException("Datos incompletos para notificar downgrade programado.");
+        }
+
+        Usuario usuario = suscripcionActual.getUsuario();
+        String nombrePlanActual = (suscripcionActual.getTipoPlan() != null)
+                ? suscripcionActual.getTipoPlan().getNombre()
+                : "Plan Actual";
+        String fechaEfectivaStr = (suscripcionActual.getFechaHasta() != null)
+                ? suscripcionActual.getFechaHasta().format(FORMATO_FECHA)
+                : "-";
+
+        String asunto = "Cambio de Plan Programado para el Próximo Ciclo (MR Estacionamiento)";
+        String cuerpo = "Hola " + usuario.getNombre() + ",\n\n"
+                + "Registramos tu solicitud de cambio del plan " + nombrePlanActual
+                + " al plan " + planSiguiente.getNombre() + ".\n\n"
+                + "Seguís disfrutando todos los beneficios de " + nombrePlanActual
+                + " hasta el " + fechaEfectivaStr + ", sin cargos ni devoluciones en el ciclo actual.\n"
+                + "Al comenzar el próximo período se activará automáticamente el plan " + planSiguiente.getNombre()
+                + " con su tarifa vigente.\n\n"
+                + "Si cambiás de opinión, podés cancelar este cambio programado desde 'Mis Suscripciones' antes del cierre del ciclo.\n\n"
+                + "Saludos,\n"
+                + "Municipalidad de Rosario - Estacionamiento Inteligente";
+
+        enviarCorreoAsync(usuario.getMail(), asunto, cuerpo, "Aviso Downgrade Programado");
     }
 }

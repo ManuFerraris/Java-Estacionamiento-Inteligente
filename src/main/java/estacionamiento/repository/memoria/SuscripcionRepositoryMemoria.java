@@ -48,12 +48,13 @@ public class SuscripcionRepositoryMemoria implements SuscripcionRepository {
 
     @Override
     public void actualizar(Suscripcion suscripcion) {
-        // En colecciones de memoria, si el Servicio modificó el objeto, 
-        // ya está actualizado aquí por referencia de memoria. 
-        // Solo verificamos que realmente exista para imitar el comportamiento de la base de datos.
         Suscripcion existente = buscarPorClave(suscripcion.getId());
 
         if (existente != null) {
+            existente.setEstado(suscripcion.getEstado());
+            existente.setFechaHasta(suscripcion.getFechaHasta());
+            existente.setUltimoAvisoCicloHasta(suscripcion.getUltimoAvisoCicloHasta());
+            existente.setTipoPlanSiguiente(suscripcion.getTipoPlanSiguiente());
             System.out.println("Memoria: Suscripción actualizada con éxito.");
         } else {
             throw new IllegalArgumentException("No se puede actualizar. No se encontró la suscripción.");

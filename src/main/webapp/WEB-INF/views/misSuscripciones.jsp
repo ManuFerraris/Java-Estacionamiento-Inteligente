@@ -1,6 +1,8 @@
 
 <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8"%>
 <%@ page import="java.util.List" %>
+<%@ page import="java.util.Map" %>
+<%@ page import="java.math.BigDecimal" %>
 <%@ page import="estacionamiento.domain.Usuario" %>
 <%@ page import="estacionamiento.domain.Suscripcion" %>
 <%@ page import="estacionamiento.domain.PagoSuscripcion" %>
@@ -83,6 +85,27 @@
                             <span class="badge bg-success bg-opacity-10 text-success border border-success px-3 py-2 rounded-pill">
                                 Activa
                             </span>
+
+                            <% if (activa.getTipoPlanSiguiente() != null) { %>
+                                <div class="alert alert-info text-start small mt-3 mb-0 rounded-3 border-0 shadow-sm">
+                                    <div class="fw-bold mb-1">
+                                        <i class="bi bi-calendar-event me-1"></i>Cambio programado
+                                    </div>
+                                    <p class="mb-2">
+                                        Pasarás al plan <strong><%= activa.getTipoPlanSiguiente().getNombre() %></strong>
+                                        el <strong><%= activa.getFechaHasta().toLocalDate() %></strong>.
+                                        Mantenés tus beneficios actuales hasta esa fecha.
+                                    </p>
+                                    <form action="<%= request.getContextPath() %>/mis-suscripciones-user" method="POST" class="m-0">
+                                        <input type="hidden" name="accion" value="cancelarDowngrade">
+                                        <button type="submit"
+                                                class="btn btn-outline-danger btn-sm w-100 fw-semibold"
+                                                onclick="return confirm('¿Deseas cancelar el cambio programado y continuar con tu plan actual?');">
+                                            <i class="bi bi-x-circle me-1"></i>Cancelar cambio programado
+                                        </button>
+                                    </form>
+                                </div>
+                            <% } %>
 
                         <% } else { %>
 
@@ -172,6 +195,11 @@
                             <%
                                 List<TipoPlan> planes =
                                     (List<TipoPlan>) request.getAttribute("listaPlanes");
+                                Map<Integer, BigDecimal> preciosPorPlan =
+                                    (Map<Integer, BigDecimal>) request.getAttribute("preciosVigentesPorPlan");
+                                BigDecimal precioActualPlan = (activa != null && preciosPorPlan != null)
+                                    ? preciosPorPlan.get(activa.getTipoPlan().getCodigo())
+                                    : null;
 
                                 boolean hayPlanesActivos = false;
 
@@ -183,11 +211,22 @@
                                         if (plan.getFechaBaja() == null) {
 
                                             hayPlanesActivos = true;
+                                            BigDecimal precioPlan = (preciosPorPlan != null) ? preciosPorPlan.get(plan.getCodigo()) : null;
+                                            boolean esPlanActual = (activa != null && activa.getTipoPlan().getCodigo().equals(plan.getCodigo()));
+                                            boolean esDowngradeProgramado = (activa != null
+                                                    && activa.getTipoPlanSiguiente() != null
+                                                    && activa.getTipoPlanSiguiente().getCodigo().equals(plan.getCodigo()));
+                                            boolean esUpgrade = (!esPlanActual && activa != null && precioPlan != null && precioActualPlan != null
+                                                    && precioPlan.compareTo(precioActualPlan) > 0);
+                                            boolean esDowngrade = (!esPlanActual && activa != null && precioPlan != null && precioActualPlan != null
+                                                    && precioPlan.compareTo(precioActualPlan) < 0);
+                                            boolean esCambioLateral = (!esPlanActual && activa != null && precioPlan != null && precioActualPlan != null
+                                                    && precioPlan.compareTo(precioActualPlan) == 0);
                             %>
 
                                 <div class="col-md-6">
 
-                                    <div class="card h-100 border bg-white shadow-sm hover-card">
+                                    <div class="card h-100 border <%= esPlanActual ? "border-success border-2" : "" %> bg-white shadow-sm hover-card">
 
                                         <div class="card-body p-4 d-flex flex-column">
 
@@ -196,6 +235,12 @@
                                                 <h5 class="fw-bold text-primary mb-1">
                                                     <%= plan.getNombre() %>
                                                 </h5>
+
+                                                <% if (precioPlan != null) { %>
+                                                    <div class="fs-5 fw-bold text-dark mb-1">
+                                                        $ <%= precioPlan %> <span class="small text-muted fw-normal">/ mes</span>
+                                                    </div>
+                                                <% } %>
 
                                                 <p class="text-muted small mb-0">
                                                     <%= plan.getDetalle() %>
@@ -239,21 +284,56 @@
 
                                             </div>
 
-                                            <form action="<%= request.getContextPath() %>/mis-suscripciones-user"
-                                                  method="POST" class="mt-auto">
-
-                                                <input type="hidden" name="accion" value="contratar">
-                                                <input type="hidden" name="codigoPlan" value="<%= plan.getCodigo() %>">
-
-                                                <button type="submit"
-                                                        class="btn btn-outline-primary w-100 fw-bold"
-                                                        onclick="return confirm('¿Deseas dar de alta este plan? Generará una factura pendiente para hoy.');">
-
-                                                    <i class="bi bi-cart-plus me-2"></i>Seleccionar Plan
-
+                                            <% if (esPlanActual) { %>
+                                                <button type="button" class="btn btn-success w-100 fw-bold mt-auto" disabled>
+                                                    <i class="bi bi-check-circle-fill me-2"></i>Plan Actual
                                                 </button>
+                                            <% } else if (esDowngradeProgramado) { %>
+                                                <button type="button" class="btn btn-outline-info w-100 fw-bold mt-auto" disabled>
+                                                    <i class="bi bi-calendar-check me-2"></i>Programado para Próximo Ciclo
+                                                </button>
+                                            <% } else { 
+                                                String claseBoton = "btn-outline-primary";
+                                                String iconoBoton = "bi-cart-plus";
+                                                String textoBoton = "Seleccionar Plan";
+                                                String textoConfirm = "¿Deseas contratar este plan? Se generará una factura pendiente por 30 días.";
 
-                                            </form>
+                                                if (esUpgrade) {
+                                                    claseBoton = "btn-primary";
+                                                    iconoBoton = "bi-arrow-up-circle-fill";
+                                                    textoBoton = "Mejorar Plan (Upgrade)";
+                                                    textoConfirm = "¿Confirmás el Upgrade inmediato a " + plan.getNombre()
+                                                            + "? Se cobrará únicamente la diferencia prorrateada por los días restantes del ciclo actual.";
+                                                } else if (esDowngrade) {
+                                                    claseBoton = "btn-outline-secondary";
+                                                    iconoBoton = "bi-arrow-down-circle";
+                                                    textoBoton = "Programar Cambio (Downgrade)";
+                                                    textoConfirm = "¿Deseas programar el cambio a " + plan.getNombre()
+                                                            + " para el próximo ciclo? Seguirás con tu plan actual hasta el vencimiento sin cargos hoy.";
+                                                } else if (esCambioLateral) {
+                                                    claseBoton = "btn-outline-primary";
+                                                    iconoBoton = "bi-arrow-left-right";
+                                                    textoBoton = "Cambiar a este Plan";
+                                                    textoConfirm = "¿Confirmás el cambio inmediato a " + plan.getNombre()
+                                                            + " sin cargo adicional (misma tarifa mensual)?";
+                                                }
+                                            %>
+                                                <form action="<%= request.getContextPath() %>/mis-suscripciones-user"
+                                                      method="POST" class="mt-auto">
+
+                                                    <input type="hidden" name="accion" value="contratar">
+                                                    <input type="hidden" name="codigoPlan" value="<%= plan.getCodigo() %>">
+
+                                                    <button type="submit"
+                                                            class="btn <%= claseBoton %> w-100 fw-bold"
+                                                            onclick="return confirm('<%= textoConfirm %>');">
+
+                                                        <i class="bi <%= iconoBoton %> me-2"></i><%= textoBoton %>
+
+                                                    </button>
+
+                                                </form>
+                                            <% } %>
 
                                         </div>
                                     </div>

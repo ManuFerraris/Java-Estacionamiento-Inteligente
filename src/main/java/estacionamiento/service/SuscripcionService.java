@@ -1,12 +1,16 @@
 package estacionamiento.service;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import estacionamiento.domain.EstadoPago;
 import estacionamiento.domain.EstadoSuscripcion;
@@ -17,6 +21,8 @@ import estacionamiento.domain.TipoPago;
 import estacionamiento.domain.claves.SuscripcionId;
 import estacionamiento.dto.PadronMorosidadDTO;
 import estacionamiento.dto.ResultadoBatchSuscripcionesDTO;
+import estacionamiento.dto.ResultadoCambioPlanDTO;
+import estacionamiento.dto.ResultadoCambioPlanDTO.TipoOperacionPlan;
 import estacionamiento.domain.TipoPlan;
 import estacionamiento.domain.Usuario;
 import estacionamiento.repository.PagoSuscripcionRepository;
@@ -76,62 +82,245 @@ public class SuscripcionService {
     }
 
     public void registrarOActualizarSuscripcion(int numeroUsuario, int codigoPlan) {
-        Usuario usuario = usuarioRepository.buscarPorNumero(numeroUsuario);
-        if (usuario == null) throw new IllegalArgumentException("El usuario seleccionado no existe.");
+        cambiarOContratarPlan(numeroUsuario, codigoPlan);
+    }
 
-        TipoPlan plan = tipoPlanRepository.buscarPorClave(codigoPlan);
+    /**
+     * Calcula el monto prorrateado exacto con BigDecimal (HALF_UP, escala 2)
+     * para un upgrade en curso: (precioDestino - precioActual) * diasRestantes / 30.
+     */
+    public BigDecimal calcularMontoProrrateado(BigDecimal precioActual, BigDecimal precioDestino, long diasRestantes) {
+        if (precioActual == null || precioDestino == null) {
+            throw new IllegalArgumentException("Los precios para calcular el prorrateo son obligatorios.");
+        }
+        long diasAcotados = Math.max(0L, Math.min(DURACION_CICLO_DIAS, diasRestantes));
+        BigDecimal diferenciaMensual = precioDestino.subtract(precioActual);
 
-        if (plan == null) {
-            throw new IllegalArgumentException("El tipo de plan seleccionado no existe.");
+        if (diferenciaMensual.compareTo(BigDecimal.ZERO) <= 0 || diasAcotados == 0L) {
+            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
         }
 
-        if (plan.getFechaBaja() != null) {
+        return diferenciaMensual
+                .multiply(BigDecimal.valueOf(diasAcotados))
+                .divide(BigDecimal.valueOf(DURACION_CICLO_DIAS), 2, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * Gestiona alta inicial, Upgrade inmediato (con prorrateo BigDecimal), cambio lateral
+     * (igual tarifa sin cargo extra) y Downgrade diferido para el próximo ciclo.
+     */
+    public ResultadoCambioPlanDTO cambiarOContratarPlan(int numeroUsuario, int codigoPlanDestino) {
+        Usuario usuario = usuarioRepository.buscarPorNumero(numeroUsuario);
+        if (usuario == null) {
+            throw new IllegalArgumentException("El usuario seleccionado no existe.");
+        }
+
+        TipoPlan planDestino = tipoPlanRepository.buscarPorClave(codigoPlanDestino);
+        if (planDestino == null) {
+            throw new IllegalArgumentException("El tipo de plan seleccionado no existe.");
+        }
+        if (planDestino.getFechaBaja() != null) {
             throw new IllegalArgumentException("No se puede asignar un plan que se encuentra dado de baja.");
         }
 
-        // 1. Verificamos que el plan tenga un precio vigente antes de hacer cualquier cosa
-        PrecioHistoricoTP precioVigente = precioRepository.obtenerPrecioVigente(codigoPlan);
-        if (precioVigente == null) {
+        PrecioHistoricoTP precioDestinoObj = precioRepository.obtenerPrecioVigente(codigoPlanDestino);
+        if (precioDestinoObj == null || precioDestinoObj.getPrecio() == null) {
             throw new IllegalArgumentException("No se puede asignar el plan. Aún no tiene un precio configurado.");
         }
+        BigDecimal precioDestino = precioDestinoObj.getPrecio();
 
         Suscripcion activaActual = suscripcionRepository.buscarActivaPorUsuario(numeroUsuario);
         LocalDateTime ahora = LocalDateTime.now(clock);
+        LocalDate hoy = ahora.toLocalDate();
 
-        // 2. Cancelamos la suscripción anterior si es un Upgrade
-        if (activaActual != null) {
-            if (activaActual.getTipoPlan().getCodigo() == codigoPlan) {
-                throw new IllegalArgumentException("El usuario ya posee este mismo plan activo.");
-            }
-            activaActual.setEstado(EstadoSuscripcion.CANCELADA);
-            activaActual.setFechaHasta(ahora);
-            suscripcionRepository.actualizar(activaActual);
+        // 1. Caso Alta Nueva (sin suscripción activa previa)
+        if (activaActual == null) {
+            Suscripcion nuevaSuscripcion = new Suscripcion(
+                planDestino, usuario, ahora, ahora.plusDays(DURACION_CICLO_DIAS)
+            );
+            nuevaSuscripcion.setEstado(EstadoSuscripcion.ACTIVA);
+            suscripcionRepository.guardar(nuevaSuscripcion);
+
+            PagoSuscripcion comprobante = new PagoSuscripcion(
+                nuevaSuscripcion,
+                ahora,
+                null,
+                precioDestino,
+                TipoPago.A_DEFINIR,
+                EstadoPago.PENDIENTE
+            );
+            pagoRepository.guardar(comprobante);
+
+            return new ResultadoCambioPlanDTO(
+                TipoOperacionPlan.ALTA_NUEVA,
+                planDestino.getNombre(),
+                precioDestino,
+                DURACION_CICLO_DIAS,
+                hoy,
+                "¡Plan " + planDestino.getNombre() + " contratado con éxito! Se generó una factura pendiente por $" + precioDestino + "."
+            );
         }
 
-        // 3. Creamos y guardamos la nueva suscripción
-        Suscripcion nuevaSuscripcion = new Suscripcion(plan, usuario, ahora, ahora.plusDays(30));
-        nuevaSuscripcion.setEstado(EstadoSuscripcion.ACTIVA);
-        suscripcionRepository.guardar(nuevaSuscripcion);
-        
-        // 4. FACTURACIÓN AUTOMÁTICA
-        System.out.println("\n--- DEBUG SERVICE: INICIO CREACIÓN DE PAGO ---");
-        System.out.println("Monto del precio vigente: " + precioVigente.getPrecio());
-        PagoSuscripcion comprobante = new PagoSuscripcion(
-            nuevaSuscripcion, 
-            ahora,                      // fechaEmision
-            null,                       // fechaPago (Aún no pagó)
-            precioVigente.getPrecio(),  // Monto extraído del historial vigente
-            TipoPago.A_DEFINIR,         // TipoPago nulo porque aún no va a la caja
-            EstadoPago.PENDIENTE
+        // 2. Validaciones para cambio de plan sobre una suscripción ACTIVA
+        if (activaActual.getTipoPlan().getCodigo().equals(planDestino.getCodigo())) {
+            throw new IllegalArgumentException("El usuario ya posee este mismo plan activo.");
+        }
+
+        List<PagoSuscripcion> pendientes = pagoRepository.buscarPorSuscripcionYEstado(
+            activaActual.getId(), EstadoPago.PENDIENTE
         );
-        
-        System.out.println("Objeto Comprobante armado. ¿El tipoPago es nulo? " + (comprobante.getTipoPago() == null));
-        System.out.println("Enviando al repositorio...");
-        
-        pagoRepository.guardar(comprobante);
-        System.out.println("--- DEBUG SERVICE: FIN CREACIÓN DE PAGO ---\n");
-        System.out.println("ID Generado en Base de Datos: " + comprobante.getId());
-        System.out.println("Servicio: Suscripción creada y comprobante PENDIENTE generado automáticamente.");
+        if (pendientes != null && !pendientes.isEmpty()) {
+            throw new IllegalArgumentException(
+                "No se puede cambiar de plan mientras exista una factura pendiente de pago en el ciclo actual. Abonala primero."
+            );
+        }
+
+        List<PagoSuscripcion> vencidos = pagoRepository.buscarPorSuscripcionYEstado(
+            activaActual.getId(), EstadoPago.VENCIDO
+        );
+        if (vencidos != null && !vencidos.isEmpty()) {
+            throw new IllegalArgumentException(
+                "No se puede cambiar de plan porque tu suscripción registra un comprobante vencido impago. Regularizá tu deuda primero."
+            );
+        }
+
+        PrecioHistoricoTP precioActualObj = precioRepository.obtenerPrecioVigente(
+            activaActual.getTipoPlan().getCodigo()
+        );
+        if (precioActualObj == null || precioActualObj.getPrecio() == null) {
+            throw new IllegalArgumentException("No existe un precio vigente configurado para el plan actual.");
+        }
+        BigDecimal precioActual = precioActualObj.getPrecio();
+
+        int comparacionPrecio = precioDestino.compareTo(precioActual);
+
+        // 3. DOWNGRADE (Plan destino de menor valor -> diferido al próximo ciclo)
+        if (comparacionPrecio < 0) {
+            if (activaActual.getTipoPlanSiguiente() != null
+                    && activaActual.getTipoPlanSiguiente().getCodigo().equals(planDestino.getCodigo())) {
+                throw new IllegalArgumentException(
+                    "Ya tenés programado el cambio al plan " + planDestino.getNombre() + " para el próximo ciclo."
+                );
+            }
+
+            activaActual.setTipoPlanSiguiente(planDestino);
+            suscripcionRepository.actualizar(activaActual);
+            notificacionService.enviarAvisoDowngradeProgramado(activaActual, planDestino);
+
+            LocalDate fechaEfectiva = (activaActual.getFechaHasta() != null)
+                    ? activaActual.getFechaHasta().toLocalDate()
+                    : hoy;
+
+            return new ResultadoCambioPlanDTO(
+                TipoOperacionPlan.DOWNGRADE_PROGRAMADO,
+                planDestino.getNombre(),
+                BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP),
+                0L,
+                fechaEfectiva,
+                "Cambio al plan " + planDestino.getNombre() + " programado para el " + fechaEfectiva
+                    + ". Seguirás disfrutando " + activaActual.getTipoPlan().getNombre() + " hasta el fin del ciclo actual sin cargos adicionales."
+            );
+        }
+
+        // 4. UPGRADE (comparacionPrecio > 0) o CAMBIO LATERAL (comparacionPrecio == 0)
+        // Se aplica de forma inmediata respetando la PK compuesta y el fechaHasta original del ciclo.
+        LocalDateTime fechaHastaOriginal = (activaActual.getFechaHasta() != null
+                && !activaActual.getFechaHasta().toLocalDate().isBefore(hoy))
+                ? activaActual.getFechaHasta()
+                : ahora.plusDays(DURACION_CICLO_DIAS);
+
+        long diasRestantes = Math.max(
+            0L,
+            Math.min(DURACION_CICLO_DIAS, ChronoUnit.DAYS.between(hoy, fechaHastaOriginal.toLocalDate()))
+        );
+
+        BigDecimal montoProrrateado = (comparacionPrecio > 0)
+                ? calcularMontoProrrateado(precioActual, precioDestino, diasRestantes)
+                : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+
+        String nombrePlanAnterior = activaActual.getTipoPlan().getNombre();
+
+        // Cerramos la suscripción anterior preservando todos sus PagoSuscripcion históricos
+        activaActual.setEstado(EstadoSuscripcion.CANCELADA);
+        activaActual.setFechaHasta(ahora);
+        activaActual.setTipoPlanSiguiente(null);
+        suscripcionRepository.actualizar(activaActual);
+
+        // Creamos la nueva suscripción ACTIVA con el nuevo código de plan conservando fechaHasta original
+        Suscripcion nuevaSuscripcion = new Suscripcion(planDestino, usuario, ahora, fechaHastaOriginal);
+        nuevaSuscripcion.setEstado(EstadoSuscripcion.ACTIVA);
+        nuevaSuscripcion.setTipoPlanSiguiente(null);
+        suscripcionRepository.guardar(nuevaSuscripcion);
+
+        if (montoProrrateado.compareTo(BigDecimal.ZERO) > 0) {
+            PagoSuscripcion comprobanteProrrateo = new PagoSuscripcion(
+                nuevaSuscripcion,
+                ahora,
+                null,
+                montoProrrateado,
+                TipoPago.A_DEFINIR,
+                EstadoPago.PENDIENTE
+            );
+            pagoRepository.guardar(comprobanteProrrateo);
+        }
+
+        notificacionService.enviarAvisoUpgradeSuscripcion(
+            nuevaSuscripcion, nombrePlanAnterior, montoProrrateado, diasRestantes
+        );
+
+        if (comparacionPrecio == 0) {
+            return new ResultadoCambioPlanDTO(
+                TipoOperacionPlan.CAMBIO_LATERAL,
+                planDestino.getNombre(),
+                BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP),
+                diasRestantes,
+                hoy,
+                "Cambio al plan " + planDestino.getNombre() + " aplicado de inmediato sin cargo adicional (misma tarifa mensual)."
+            );
+        }
+
+        String mensajeUpgrade = (montoProrrateado.compareTo(BigDecimal.ZERO) > 0)
+                ? "¡Upgrade al plan " + planDestino.getNombre() + " aplicado! Se generó un comprobante prorrateado de $"
+                    + montoProrrateado + " por los " + diasRestantes + " día(s) restantes del ciclo."
+                : "¡Upgrade al plan " + planDestino.getNombre() + " aplicado de inmediato! Sin cargo prorrateado en el cierre del ciclo actual.";
+
+        return new ResultadoCambioPlanDTO(
+            TipoOperacionPlan.UPGRADE_INMEDIATO,
+            planDestino.getNombre(),
+            montoProrrateado,
+            diasRestantes,
+            hoy,
+            mensajeUpgrade
+        );
+    }
+
+    public void cancelarDowngradeProgramado(int numeroUsuario) {
+        Suscripcion activa = suscripcionRepository.buscarActivaPorUsuario(numeroUsuario);
+        if (activa == null) {
+            throw new IllegalArgumentException("El usuario no posee una suscripción activa.");
+        }
+        if (activa.getTipoPlanSiguiente() == null) {
+            throw new IllegalArgumentException("No existe ningún cambio de plan programado para cancelar.");
+        }
+        activa.setTipoPlanSiguiente(null);
+        suscripcionRepository.actualizar(activa);
+    }
+
+    public Map<Integer, BigDecimal> obtenerPreciosVigentesPorPlan() {
+        Map<Integer, BigDecimal> mapa = new HashMap<>();
+        List<TipoPlan> planes = tipoPlanRepository.obtenerTodos();
+        if (planes == null) {
+            return mapa;
+        }
+        for (TipoPlan plan : planes) {
+            if (plan != null && plan.getCodigo() != null && plan.getFechaBaja() == null) {
+                PrecioHistoricoTP vigente = precioRepository.obtenerPrecioVigente(plan.getCodigo());
+                if (vigente != null && vigente.getPrecio() != null) {
+                    mapa.put(plan.getCodigo(), vigente.getPrecio());
+                }
+            }
+        }
+        return mapa;
     }
 
     public void cancelarSuscripcionManual(int numeroUsuario, int codigoPlan, LocalDateTime fechaDesde) {
@@ -252,6 +441,64 @@ public class SuscripcionService {
                     continue;
                 }
 
+                TipoPlan planSiguiente = suscripcion.getTipoPlanSiguiente();
+                LocalDateTime nuevaFechaHasta = suscripcion.getFechaHasta().plusDays(DURACION_CICLO_DIAS);
+                if (!nuevaFechaHasta.toLocalDate().isAfter(hoy)) {
+                    nuevaFechaHasta = ahora.plusDays(DURACION_CICLO_DIAS);
+                }
+
+                // Caso A: Existe un Downgrade programado -> transición a nueva Suscripcion respetando PK compuesta
+                if (planSiguiente != null) {
+                    if (planSiguiente.getFechaBaja() != null) {
+                        AppLogger.error(
+                            "No se pudo aplicar downgrade programado para " + describirSuscripcion(suscripcion)
+                                + ": plan destino #" + planSiguiente.getCodigo() + " dado de baja.",
+                            new IllegalStateException("Plan destino dado de baja")
+                        );
+                        resultado.incrementarErrores();
+                        continue;
+                    }
+
+                    PrecioHistoricoTP precioSiguiente = precioRepository.obtenerPrecioVigente(planSiguiente.getCodigo());
+                    if (precioSiguiente == null || precioSiguiente.getPrecio() == null) {
+                        AppLogger.error(
+                            "No se pudo aplicar downgrade programado para " + describirSuscripcion(suscripcion)
+                                + ": plan destino #" + planSiguiente.getCodigo() + " sin precio vigente.",
+                            new IllegalStateException("PrecioHistoricoTP vigente inexistente")
+                        );
+                        resultado.incrementarErrores();
+                        continue;
+                    }
+
+                    // Cerramos la suscripción del ciclo terminado limpiando tipoPlanSiguiente
+                    suscripcion.setEstado(EstadoSuscripcion.CANCELADA);
+                    suscripcion.setTipoPlanSiguiente(null);
+                    suscripcionRepository.actualizar(suscripcion);
+
+                    // Creamos la nueva suscripción ACTIVA con el plan de downgrade por 30 días
+                    Suscripcion nuevaSuscripcion = new Suscripcion(
+                        planSiguiente, suscripcion.getUsuario(), ahora, nuevaFechaHasta
+                    );
+                    nuevaSuscripcion.setEstado(EstadoSuscripcion.ACTIVA);
+                    nuevaSuscripcion.setTipoPlanSiguiente(null);
+                    suscripcionRepository.guardar(nuevaSuscripcion);
+
+                    PagoSuscripcion nuevoComprobante = new PagoSuscripcion(
+                        nuevaSuscripcion,
+                        ahora,
+                        null,
+                        precioSiguiente.getPrecio(),
+                        TipoPago.A_DEFINIR,
+                        EstadoPago.PENDIENTE
+                    );
+                    pagoRepository.guardar(nuevoComprobante);
+
+                    notificacionService.enviarAvisoNuevaFacturaSuscripcion(nuevaSuscripcion, nuevoComprobante);
+                    resultado.incrementarSuscripcionesRenovadas();
+                    continue;
+                }
+
+                // Caso B: Renovación normal sobre el mismo plan
                 PrecioHistoricoTP precioVigente = precioRepository.obtenerPrecioVigente(
                     suscripcion.getTipoPlan().getCodigo()
                 );
@@ -262,11 +509,6 @@ public class SuscripcionService {
                     );
                     resultado.incrementarErrores();
                     continue;
-                }
-
-                LocalDateTime nuevaFechaHasta = suscripcion.getFechaHasta().plusDays(DURACION_CICLO_DIAS);
-                if (!nuevaFechaHasta.toLocalDate().isAfter(hoy)) {
-                    nuevaFechaHasta = ahora.plusDays(DURACION_CICLO_DIAS);
                 }
 
                 PagoSuscripcion nuevoComprobante = new PagoSuscripcion(
