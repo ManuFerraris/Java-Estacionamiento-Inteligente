@@ -70,7 +70,9 @@
                                     %>
                                 </select>
                                 <div class="form-text mt-2">
-                                    <i class="bi bi-info-circle me-1"></i>Si el usuario ya tiene un plan activo, este será reemplazado (Upgrade).
+                                    <i class="bi bi-info-circle me-1"></i>
+                                    Si el usuario ya tiene un plan activo: un plan de mayor valor aplica <strong>Upgrade inmediato con prorrateo</strong>;
+                                    uno de menor valor programa un <strong>Downgrade para el próximo ciclo</strong>.
                                 </div>
                             </div>
                             
@@ -118,7 +120,16 @@
                                                 <td class="ps-3 fw-semibold text-dark">
                                                     <%= s.getUsuario().getNombre() %> <%= s.getUsuario().getApellido() %>
                                                 </td>
-                                                <td class="text-primary fw-bold"><%= s.getTipoPlan().getNombre() %></td>
+                                                <td class="text-primary fw-bold">
+                                                    <%= s.getTipoPlan().getNombre() %>
+                                                    <% if (s.getEstado() == EstadoSuscripcion.ACTIVA && s.getTipoPlanSiguiente() != null) { %>
+                                                        <div class="mt-1">
+                                                            <span class="badge bg-info text-dark fw-normal">
+                                                                <i class="bi bi-arrow-right-circle me-1"></i>Próx. ciclo: <%= s.getTipoPlanSiguiente().getNombre() %>
+                                                            </span>
+                                                        </div>
+                                                    <% } %>
+                                                </td>
                                                 <td>
                                                     <small class="d-block text-muted">Desde: <%= fechaDesdeVisual %></small>
                                                     <small class="d-block text-muted">Hasta: <%= fechaHastaVisual %></small>
@@ -128,12 +139,26 @@
                                                         <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Activa</span>
                                                     <% } else if (s.getEstado() == EstadoSuscripcion.PAUSADA) { %>
                                                         <span class="badge bg-warning text-dark"><i class="bi bi-pause-circle me-1"></i>Pausada</span>
+                                                    <% } else if (s.getEstado() == EstadoSuscripcion.VENCIDA) { %>
+                                                        <span class="badge bg-dark text-white"><i class="bi bi-exclamation-triangle-fill me-1 text-warning"></i>Vencida</span>
                                                     <% } else { %>
                                                         <span class="badge bg-danger"><i class="bi bi-x-circle me-1"></i>Cancelada</span>
                                                     <% } %>
                                                 </td>
                                                 <td>
                                                     <div class="d-flex justify-content-center gap-2">
+                                                        <% if (s.getEstado() == EstadoSuscripcion.ACTIVA && s.getTipoPlanSiguiente() != null) { %>
+                                                            <form action="<%= request.getContextPath() %>/suscripciones-oficina" method="POST" class="m-0">
+                                                                <input type="hidden" name="accion" value="cancelarDowngrade">
+                                                                <input type="hidden" name="numeroUsuario" value="<%= numUsuario %>">
+                                                                <button type="submit" class="btn btn-outline-secondary btn-sm"
+                                                                        title="Cancelar Downgrade Programado"
+                                                                        onclick="return confirm('¿Cancelar el cambio de plan programado para este usuario?');">
+                                                                    <i class="bi bi-arrow-counterclockwise"></i>
+                                                                </button>
+                                                            </form>
+                                                        <% } %>
+
                                                         <% if (s.getEstado() != EstadoSuscripcion.CANCELADA) { %>
                                                             <!-- Botón para Cancelar Manualmente -->
                                                             <form action="<%= request.getContextPath() %>/suscripciones-oficina" method="POST" class="m-0">

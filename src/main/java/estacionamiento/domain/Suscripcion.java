@@ -34,6 +34,10 @@ public class Suscripcion {
 
 	@Column(name="ultimo_aviso_ciclo_hasta", nullable=true)
 	private LocalDate ultimoAvisoCicloHasta;
+
+	@ManyToOne(fetch = FetchType.EAGER)
+	@JoinColumn(name = "codigo_plan_siguiente", nullable = true)
+	private TipoPlan tipoPlanSiguiente;
 	
 	public Suscripcion() {}
 	
@@ -120,6 +124,14 @@ public class Suscripcion {
 
 	public void setUltimoAvisoCicloHasta(LocalDate ultimoAvisoCicloHasta) {
 		this.ultimoAvisoCicloHasta = ultimoAvisoCicloHasta;
+	}
+
+	public TipoPlan getTipoPlanSiguiente() {
+		return tipoPlanSiguiente;
+	}
+
+	public void setTipoPlanSiguiente(TipoPlan tipoPlanSiguiente) {
+		this.tipoPlanSiguiente = tipoPlanSiguiente;
 	}
 	
 }

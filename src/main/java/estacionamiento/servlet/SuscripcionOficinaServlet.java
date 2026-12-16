@@ -7,6 +7,7 @@ import java.util.List;
 import estacionamiento.domain.Suscripcion;
 import estacionamiento.domain.TipoPlan;
 import estacionamiento.domain.Usuario;
+import estacionamiento.dto.ResultadoCambioPlanDTO;
 import estacionamiento.repository.mysql.PagoSuscripcionRepositoryMySQL;
 import estacionamiento.repository.mysql.PrecioHistoricoTPRepositoryMySQL;
 import estacionamiento.repository.mysql.SuscripcionRepositoryMySQL;
@@ -96,13 +97,19 @@ public class SuscripcionOficinaServlet extends HttpServlet {
                     request.getSession().setAttribute("exito", "Suscripción cancelada correctamente.");
                     break;
 
+                case "cancelarDowngrade":
+                    numeroUsuario = Integer.parseInt(request.getParameter("numeroUsuario"));
+                    suscripcionService.cancelarDowngradeProgramado(numeroUsuario);
+                    request.getSession().setAttribute("exito", "El cambio de plan programado fue cancelado correctamente.");
+                    break;
+
                 case "crear":
                 default:
                     numeroUsuario = Integer.parseInt(request.getParameter("numeroUsuario"));
                     codigoPlan = Integer.parseInt(request.getParameter("codigoPlan"));
                     
-                    suscripcionService.registrarOActualizarSuscripcion(numeroUsuario, codigoPlan);
-                    request.getSession().setAttribute("exito", "Suscripción asignada con éxito.");
+                    ResultadoCambioPlanDTO resultado = suscripcionService.cambiarOContratarPlan(numeroUsuario, codigoPlan);
+                    request.getSession().setAttribute("exito", resultado.getMensaje());
                     break;
             }
 

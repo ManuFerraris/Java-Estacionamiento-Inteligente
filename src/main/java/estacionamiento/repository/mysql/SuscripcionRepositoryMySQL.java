@@ -73,7 +73,12 @@ public class SuscripcionRepositoryMySQL implements SuscripcionRepository {
     public List<Suscripcion> obtenerTodas() {
         EntityManager em = emf.createEntityManager();
         try {
-            return em.createQuery("SELECT s FROM Suscripcion s ORDER BY s.id.fechaDesde DESC", Suscripcion.class).getResultList();
+            String jpql = "SELECT s FROM Suscripcion s " +
+                          "JOIN FETCH s.usuario " +
+                          "JOIN FETCH s.tipoPlan " +
+                          "LEFT JOIN FETCH s.tipoPlanSiguiente " +
+                          "ORDER BY s.id.fechaDesde DESC";
+            return em.createQuery(jpql, Suscripcion.class).getResultList();
         } finally {
             em.close();
         }
@@ -83,9 +88,13 @@ public class SuscripcionRepositoryMySQL implements SuscripcionRepository {
     public Suscripcion buscarActivaPorUsuario(int numeroUsuario) {
         EntityManager em = emf.createEntityManager();
         try {
-            // JPQL para buscar la suscripción activa del usuario
-            return em.createQuery(
-                "SELECT s FROM Suscripcion s WHERE s.id.numero = :numUsuario AND s.estado = :estadoActiva", Suscripcion.class)
+            String jpql = "SELECT s FROM Suscripcion s " +
+                          "JOIN FETCH s.usuario " +
+                          "JOIN FETCH s.tipoPlan " +
+                          "LEFT JOIN FETCH s.tipoPlanSiguiente " +
+                          "WHERE s.id.numero = :numUsuario " +
+                          "AND s.estado = :estadoActiva";
+            return em.createQuery(jpql, Suscripcion.class)
                 .setParameter("numUsuario", numeroUsuario)
                 .setParameter("estadoActiva", EstadoSuscripcion.ACTIVA)
                 .getSingleResult();
@@ -103,6 +112,7 @@ public class SuscripcionRepositoryMySQL implements SuscripcionRepository {
             String jpql = "SELECT s FROM Suscripcion s " +
                           "JOIN FETCH s.usuario " +
                           "JOIN FETCH s.tipoPlan " +
+                          "LEFT JOIN FETCH s.tipoPlanSiguiente " +
                           "WHERE s.estado = :estado " +
                           "ORDER BY s.id.fechaDesde ASC";
             return em.createQuery(jpql, Suscripcion.class)
