@@ -3,9 +3,6 @@
 <%@ page import="java.util.List" %>
 <%@ page import="estacionamiento.domain.Lugar" %>
 <%@ page import="estacionamiento.domain.Cochera" %>
-<%@ page import="estacionamiento.domain.TipoEstadia" %>
-<%@ page import="estacionamiento.domain.LugarTipoEstadia" %>
-<%@ page import="java.time.format.DateTimeFormatter" %>
 
 <!DOCTYPE html>
 <html lang="es">
@@ -41,7 +38,7 @@
                     </div>
 
                     <div class="card-body">
-                        <form action="LugarServlet" method="POST">
+                        <form action="<%= request.getContextPath() %>/LugarServlet" method="POST">
                             <input type="hidden" name="accion" id="accionForm" value="crear">
                             <input type="hidden" name="codigoLugarEdit" id="codigoLugarEdit" value="">
 
@@ -148,20 +145,6 @@
 
                                             <% if (l.getFechaBaja() == null) { %>
 
-                                                <!-- ASIGNAR ESTADÍA -->
-                                                <button class="btn btn-sm btn-outline-primary"
-                                                        title="Asignar Estadía"
-                                                        onclick="abrirModalAsignacion('<%= l.getCodigo() %>')">
-                                                    <i class="bi bi-tags-fill"></i>
-                                                </button>
-
-                                                <!-- VER ASIGNACIONES -->
-                                                <button class="btn btn-sm btn-outline-success"
-                                                        title="Ver tipos de estadía asignados"
-                                                        onclick="abrirModalAsignaciones('<%= l.getCodigo() %>')">
-                                                    <i class="bi bi-eye-fill"></i>
-                                                </button>
-
                                                 <!-- EDITAR -->
                                                 <button class="btn btn-sm btn-warning text-dark"
                                                         title="Editar"
@@ -175,7 +158,7 @@
                                                 </button>
 
                                                 <!-- BAJA LÓGICA -->
-                                                <form action="LugarServlet" method="POST" class="m-0">
+                                                <form action="<%= request.getContextPath() %>/LugarServlet" method="POST" class="m-0">
                                                     <input type="hidden" name="accion" value="bajaLogica">
                                                     <input type="hidden" name="codigoLugar"
                                                            value="<%= l.getCodigo() %>">
@@ -191,7 +174,7 @@
                                             <% } else { %>
 
                                                 <!-- REACTIVAR -->
-                                                <form action="LugarServlet" method="POST" class="m-0">
+                                                <form action="<%= request.getContextPath() %>/LugarServlet" method="POST" class="m-0">
                                                     <input type="hidden" name="accion" value="altaLogica">
                                                     <input type="hidden" name="codigoLugar"
                                                            value="<%= l.getCodigo() %>">
@@ -229,131 +212,6 @@
         </div>
     </div>
 
-    <!-- MODAL ASIGNAR ESTADÍA -->
-    <div class="modal fade" id="modalEstadia" tabindex="-1">
-        <div class="modal-dialog">
-            <div class="modal-content">
-
-                <div class="modal-header bg-primary text-white">
-                    <h5 class="modal-title">Asignar Tipo de Estadía</h5>
-                    <button type="button" class="btn-close btn-close-white"
-                            data-bs-dismiss="modal"></button>
-                </div>
-
-                <form action="LugarTipoEstadiaServlet" method="POST">
-                    <input type="hidden" name="accion" value="asignar">
-
-                    <div class="modal-body">
-                        <input type="hidden" name="codigoLugar" id="modalCodigoLugar">
-
-                        <div class="mb-3">
-                            <label class="form-label fw-bold">Tipo de Estadía</label>
-
-                            <select class="form-select" name="numeroTipoEstadia" required>
-                                <%
-                                    List<TipoEstadia> tipos =
-                                        (List<TipoEstadia>) request.getAttribute("listaTiposEstadia");
-
-                                    if (tipos != null) {
-                                        for (TipoEstadia t : tipos) {
-                                %>
-                                <option value="<%= t.getNumero() %>">
-                                    <%= t.getDescripcion() %>
-                                </option>
-                                <%
-                                        }
-                                    }
-                                %>
-                            </select>
-                        </div>
-
-                        <div class="mb-3">
-                            <label class="form-label fw-bold">Fecha Desde</label>
-                            <input type="datetime-local" class="form-control"
-                                   name="fechaDesde" required>
-                        </div>
-                    </div>
-
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-                            Cancelar
-                        </button>
-                        <button type="submit" class="btn btn-primary">Guardar</button>
-                    </div>
-                </form>
-
-            </div>
-        </div>
-    </div>
-
-    <!-- MODAL VER ASIGNACIONES -->
-    <div class="modal fade" id="modalAsignaciones" tabindex="-1">
-        <div class="modal-dialog modal-lg">
-            <div class="modal-content">
-
-                <div class="modal-header bg-success text-white">
-                    <h5 class="modal-title">
-                        <i class="bi bi-eye-fill me-2"></i>
-                        Tipos de Estadía Asignados
-                    </h5>
-
-                    <button type="button" class="btn-close btn-close-white"
-                            data-bs-dismiss="modal"></button>
-                </div>
-
-                <div class="modal-body">
-                    <table class="table table-striped table-hover">
-                        <thead>
-                            <tr>
-                                <th>Tipo de Estadía</th>
-                                <th>Fecha Desde</th>
-                                <th>Fecha Hasta</th>
-                                <th>Estado</th>
-                            </tr>
-                        </thead>
-
-                        <tbody id="tablaAsignaciones">
-                            <%
-                                List<LugarTipoEstadia> listaAsignaciones =
-                                    (List<LugarTipoEstadia>) request.getAttribute("listaAsignaciones");
-
-                                DateTimeFormatter formatoFecha =
-                                    DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
-
-                                if (listaAsignaciones != null) {
-                                    for (LugarTipoEstadia a : listaAsignaciones) {
-                            %>
-                            <tr data-codigo-lugar="<%= a.getLugar().getCodigo() %>">
-                                <td><%= a.getTipoEstadia().getDescripcion() %></td>
-
-                                <td><%= a.getFechaDesde().format(formatoFecha) %></td>
-
-                                <td>
-                                    <%= a.getFechaHasta() != null
-                                        ? a.getFechaHasta().format(formatoFecha)
-                                        : "-" %>
-                                </td>
-
-                                <td>
-                                    <% if (a.getFechaHasta() == null) { %>
-                                        <span class="badge bg-success">Vigente</span>
-                                    <% } else { %>
-                                        <span class="badge bg-secondary">Dado de baja</span>
-                                    <% } %>
-                                </td>
-                            </tr>
-                            <%
-                                    }
-                                }
-                            %>
-                        </tbody>
-                    </table>
-                </div>
-
-            </div>
-        </div>
-    </div>
-
     <script>
         <% if (request.getAttribute("error") != null) { %>
             Swal.fire({
@@ -370,51 +228,6 @@
                 text: '<%= request.getAttribute("exito") %>'
             });
         <% } %>
-
-        function abrirModalAsignaciones(codigo) {
-            const tbody = document.getElementById('tablaAsignaciones');
-            const filas = tbody.querySelectorAll('tr[data-codigo-lugar]');
-
-            let cantidad = 0;
-
-            filas.forEach(fila => {
-                const coincide = fila.dataset.codigoLugar == codigo;
-
-                fila.style.display = coincide ? '' : 'none';
-
-                if (coincide) {
-                    cantidad++;
-                }
-            });
-
-            let mensaje = document.getElementById('sinAsignaciones');
-
-            if (mensaje) {
-                mensaje.remove();
-            }
-
-            if (cantidad === 0) {
-                tbody.insertAdjacentHTML('beforeend', `
-                    <tr id="sinAsignaciones">
-                        <td colspan="4" class="text-center text-muted">
-                            Este lugar todavía no tiene tipos de estadía asignados.
-                        </td>
-                    </tr>
-                `);
-            }
-
-            new bootstrap.Modal(
-                document.getElementById('modalAsignaciones')
-            ).show();
-        }
-
-        function abrirModalAsignacion(codigo) {
-            document.getElementById('modalCodigoLugar').value = codigo;
-
-            new bootstrap.Modal(
-                document.getElementById('modalEstadia')
-            ).show();
-        }
 
         function cargarEdicion(codigo, piso, descripcion, cocheraId) {
             document.getElementById('codigoLugarEdit').value = codigo;

@@ -11,6 +11,7 @@ import estacionamiento.domain.RolesUsuario;
 import estacionamiento.domain.Usuario;
 import estacionamiento.domain.claves.ReservaId;
 import estacionamiento.dto.SalidaDTO;
+import estacionamiento.repository.mysql.CocheraTipoEstadiaRepositoryMySQL;
 import estacionamiento.repository.mysql.LugarRepositoryMySQL;
 import estacionamiento.repository.mysql.PagoRepositoryMySQL;
 import estacionamiento.repository.mysql.PagoSuscripcionRepositoryMySQL;
@@ -72,7 +73,8 @@ public class ControlBarreraServlet extends HttpServlet {
             new PrecioHistoricoTVRepositoryMySQL(), 
             suscripcionService,
             this.pagoRepo,
-            this.notiService
+            this.notiService,
+            new CocheraTipoEstadiaRepositoryMySQL()
         );
     }
     

@@ -14,4 +14,5 @@ public interface LugarRepository {
     Long contarLugaresLibres(int idCochera, LocalDateTime fechaDesde, LocalDateTime fechaHasta);
     List<Lugar> obtenerPorCochera(int codigoCochera);
     boolean tieneReservasActivasPorLugar(Integer codigoLugar);
+    long contarLugaresActivosPorCochera(int codigoCochera);
 }

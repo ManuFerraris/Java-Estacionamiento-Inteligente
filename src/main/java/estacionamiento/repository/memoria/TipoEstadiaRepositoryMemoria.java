@@ -42,10 +42,8 @@ private List<TipoEstadia> baseDeDatosMemoria;
 	        
 		 if (tipoEstadiaExistente != null) {
 			 tipoEstadiaExistente.setDescripcion(tipoEstadiaNuevosDatos.getDescripcion());
-			 tipoEstadiaExistente.setCupo(tipoEstadiaNuevosDatos.getCupo());
 			 System.out.println("Tipo De Estadia actualizado: " + numeroBuscado 
-					 + " " + tipoEstadiaExistente.getDescripcion() 
-					 + " " + tipoEstadiaExistente.getCupo());
+					 + " " + tipoEstadiaExistente.getDescripcion());
 		 } else {
 			 throw new IllegalArgumentException("No se puede actualizar. No se encontró el numero de Tipo de Estadia: " + numeroBuscado);
 		 }

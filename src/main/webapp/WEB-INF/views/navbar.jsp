@@ -161,6 +161,12 @@
                         <i class="bi bi-bar-chart-line-fill me-2"></i>Mi Puesto
                     </a>
                 </li>
+                <li class="nav-item px-3 mb-1">
+                    <a class="nav-link px-3 py-2 rounded-3 text-info <%= uriActual.endsWith("/cupos-cochera-encargado") ? "active bg-info text-dark fw-bold" : "" %>" 
+                       href="<%= request.getContextPath() %>/cupos-cochera-encargado">
+                        <i class="bi bi-sliders me-2"></i>Cupos por Cochera
+                    </a>
+                </li>
                 
                 <!-- Botón de Barrera Destacado en el lateral -->
                 <li class="nav-item px-4 mt-2 border-top border-secondary pt-4">

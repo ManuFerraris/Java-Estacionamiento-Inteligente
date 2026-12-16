@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
+import estacionamiento.domain.EstadoReserva;
 import estacionamiento.domain.Reserva;
 import estacionamiento.domain.claves.ReservaId;
 import estacionamiento.repository.ReservaRepository;
@@ -70,8 +71,25 @@ public class ReservaRepositoryMemoria implements ReservaRepository {
 	}
 
 	@Override
-	public boolean tieneReservasActivasPorLugarYTipoEstadia(int codigoLugar, int numeroTipoEstadia) {
-		// TODO Auto-generated method stub
-		return false;
+	public long contarReservasSolapadasPorCocheraYTipoEstadia(int codigoCochera, int numeroTipoEstadia, LocalDateTime fechaDesde, LocalDateTime fechaHasta) {
+		LocalDateTime inicioConBuffer = fechaDesde.minusMinutes(10);
+		LocalDateTime finConBuffer = fechaHasta.plusMinutes(10);
+
+		return this.baseDeDatosMemoria.stream()
+				.filter(r -> r.getLugar() != null
+						&& r.getLugar().getCochera() != null
+						&& r.getLugar().getCochera().getCodigo() != null
+						&& r.getLugar().getCochera().getCodigo().equals(codigoCochera)
+						&& r.getTipoEstadia() != null
+						&& r.getTipoEstadia().getNumero() == numeroTipoEstadia
+						&& (r.getEstado() == EstadoReserva.PENDIENTE
+								|| r.getEstado() == EstadoReserva.EN_CURSO
+								|| r.getEstado() == EstadoReserva.SALIDA_PARCIAL)
+						&& r.getId() != null
+						&& r.getId().getFechaDesde() != null
+						&& r.getFechaHastaTentativa() != null
+						&& r.getId().getFechaDesde().isBefore(finConBuffer)
+						&& r.getFechaHastaTentativa().isAfter(inicioConBuffer))
+				.count();
 	}
 }

@@ -16,9 +16,11 @@ import estacionamiento.domain.RolesUsuario;
 import estacionamiento.domain.TipoPago;
 import estacionamiento.domain.Usuario;
 import estacionamiento.domain.claves.ReservaId;
+import estacionamiento.dto.CupoCocheraDTO;
 import estacionamiento.dto.SalidaDTO;
 import estacionamiento.repository.mysql.AsignacionCocheraRepositoryMySQL;
 import estacionamiento.repository.mysql.CocheraRepositoryMySQL;
+import estacionamiento.repository.mysql.CocheraTipoEstadiaRepositoryMySQL;
 import estacionamiento.repository.mysql.LugarRepositoryMySQL;
 import estacionamiento.repository.mysql.PagoRepositoryMySQL;
 import estacionamiento.repository.mysql.PagoSuscripcionRepositoryMySQL;
@@ -44,6 +46,7 @@ public class PanelEncargadoServlet extends HttpServlet {
     
     private static final long serialVersionUID = 1L;
     private AsignacionCocheraService asignacionService;
+    private CocheraService cocheraService;
     private LugarService lugarService;
     private ReservaService reservaService;
     private CocheraRepositoryMySQL cocheraRepo;
@@ -53,6 +56,7 @@ public class PanelEncargadoServlet extends HttpServlet {
         AsignacionCocheraRepositoryMySQL asignacionRepo = new AsignacionCocheraRepositoryMySQL();
         UsuarioRepositoryMySQL usuarioRepo = new UsuarioRepositoryMySQL();
         this.cocheraRepo = new CocheraRepositoryMySQL();
+        CocheraTipoEstadiaRepositoryMySQL cocheraTipoEstadiaRepo = new CocheraTipoEstadiaRepositoryMySQL();
         
         ReservaRepositoryMySQL reservaRepo = new ReservaRepositoryMySQL();
         LugarRepositoryMySQL lugarRepo = new LugarRepositoryMySQL();
@@ -73,7 +77,8 @@ public class PanelEncargadoServlet extends HttpServlet {
         ); 
 
         this.asignacionService = new AsignacionCocheraService(asignacionRepo, usuarioRepo, this.cocheraRepo);
-        this.lugarService = new LugarService(lugarRepo);
+        this.cocheraService = new CocheraService(this.cocheraRepo, cocheraTipoEstadiaRepo, lugarRepo, tipoEstadiaRepo);
+        this.lugarService = new LugarService(lugarRepo, this.cocheraRepo, cocheraTipoEstadiaRepo);
         this.reservaService = new ReservaService(
             reservaRepo,
             lugarRepo,
@@ -83,7 +88,8 @@ public class PanelEncargadoServlet extends HttpServlet {
             precioRepo,
             suscripcionService,
             pagoRepo,
-            notifService
+            notifService,
+            cocheraTipoEstadiaRepo
         );
     }
 
@@ -135,6 +141,8 @@ public class PanelEncargadoServlet extends HttpServlet {
 
             List<Lugar> lugaresCochera = lugarService.obtenerLugaresPorCochera(cocheraActual.getCodigo());
             List<Reserva> reservasActivas = reservaService.obtenerActivasPorCochera(cocheraActual.getCodigo());
+            List<CupoCocheraDTO> cuposCochera = cocheraService.obtenerConfiguracionCupos(cocheraActual.getCodigo());
+            long lugaresActivosCochera = cocheraService.obtenerLugaresActivosPorCochera(cocheraActual.getCodigo());
 
             // 3. Armamos un Mapa (idLugar -> Reserva que está ocupando físicamente el lugar ahora)
             // Un lugar está físicamente ocupado (ROJO) si la reserva está EN_CURSO o SALIDA_PARCIAL
@@ -151,6 +159,8 @@ public class PanelEncargadoServlet extends HttpServlet {
             request.setAttribute("lugaresCochera", lugaresCochera);
             request.setAttribute("reservasActivas", reservasActivas);
             request.setAttribute("mapaOcupacionFisica", mapaOcupacionFisica);
+            request.setAttribute("cuposCochera", cuposCochera);
+            request.setAttribute("lugaresActivosCochera", lugaresActivosCochera);
 
             request.getRequestDispatcher("/WEB-INF/views/panelEncargado.jsp").forward(request, response);
 

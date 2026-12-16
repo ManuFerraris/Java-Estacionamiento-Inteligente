@@ -5,7 +5,9 @@ import java.time.LocalDateTime;
 import java.time.Duration;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
 
+import estacionamiento.domain.CocheraTipoEstadia;
 import estacionamiento.domain.EstadoPago;
 import estacionamiento.domain.EstadoReserva;
 import estacionamiento.domain.Reserva;
@@ -18,6 +20,7 @@ import estacionamiento.domain.Usuario;
 import estacionamiento.domain.Vehiculo;
 import estacionamiento.domain.Lugar;
 import estacionamiento.domain.Pago;
+import estacionamiento.repository.CocheraTipoEstadiaRepository;
 import estacionamiento.repository.ReservaRepository;
 import estacionamiento.repository.LugarRepository;
 import estacionamiento.repository.PagoRepository;
@@ -38,7 +41,9 @@ public class ReservaService {
     private final SuscripcionService suscripcionService;
     private final PagoRepository pagoRepository;
     private final PagoService pagoService;
+    private final CocheraTipoEstadiaRepository cocheraTipoEstadiaRepository;
     private NotificacionService notificacionService = new NotificacionService();
+    private static final ConcurrentHashMap<Integer, Object> LOCKS_COCHERA = new ConcurrentHashMap<>();
  
     public ReservaService(
     		ReservaRepository reservaRepository, 
@@ -49,7 +54,8 @@ public class ReservaService {
             PrecioHistoricoTVRepository precioRepository,
             SuscripcionService suscripcionService,
             PagoRepository pagoRepository,
-            NotificacionService notificacionService) {
+            NotificacionService notificacionService,
+            CocheraTipoEstadiaRepository cocheraTipoEstadiaRepository) {
     	this.reservaRepository = reservaRepository;
         this.lugarRepository = lugarRepository;
         this.vehiculoRepository = vehiculoRepository;
@@ -59,7 +65,8 @@ public class ReservaService {
         this.suscripcionService = suscripcionService;
         this.pagoRepository = pagoRepository;
         this.pagoService = new PagoService(pagoRepository);
-        this.notificacionService = new NotificacionService();
+        this.notificacionService = (notificacionService != null) ? notificacionService : new NotificacionService();
+        this.cocheraTipoEstadiaRepository = cocheraTipoEstadiaRepository;
     }
     
     private void validarRangoFechas(LocalDateTime fechaDesde, LocalDateTime fechaHasta) {
@@ -71,9 +78,32 @@ public class ReservaService {
         }
     }
 
-    public long consultarDisponibilidad(int idCochera, LocalDateTime fechaDesde, LocalDateTime fechaHasta) {
+    public boolean esModalidadHabilitadaEnCochera(int idCochera, int idTipoEstadia) {
+        CocheraTipoEstadia config = cocheraTipoEstadiaRepository.buscarPorClave(idCochera, idTipoEstadia);
+        return config != null && config.getCupo() > 0;
+    }
+
+    public long consultarDisponibilidad(int idCochera, int idTipoEstadia, LocalDateTime fechaDesde, LocalDateTime fechaHasta) {
         validarRangoFechas(fechaDesde, fechaHasta);
-        return lugarRepository.contarLugaresLibres(idCochera, fechaDesde, fechaHasta);
+
+        // 1. Validación comercial: cupo configurado para esta cochera + tipo de estadía
+        CocheraTipoEstadia config = cocheraTipoEstadiaRepository.buscarPorClave(idCochera, idTipoEstadia);
+        if (config == null || config.getCupo() <= 0) {
+            return 0L;
+        }
+
+        long reservasSolapadasModalidad = reservaRepository.contarReservasSolapadasPorCocheraYTipoEstadia(
+            idCochera, idTipoEstadia, fechaDesde, fechaHasta
+        );
+        long cupoComercialDisponible = Math.max(0L, config.getCupo() - reservasSolapadasModalidad);
+        if (cupoComercialDisponible == 0L) {
+            return 0L;
+        }
+
+        // 2. Validación física: lugares físicos libres en la cochera para el mismo rango
+        long lugaresFisicosLibres = lugarRepository.contarLugaresLibres(idCochera, fechaDesde, fechaHasta);
+
+        return Math.min(cupoComercialDisponible, lugaresFisicosLibres);
     }
     
     public Reserva generarReserva(String patente, Integer numeroUsuario, Integer idCochera, Integer idTipoEstadia, LocalDateTime fechaDesde, LocalDateTime fechaHastaTentativa) {
@@ -107,11 +137,6 @@ public class ReservaService {
                 throw new IllegalArgumentException("La reserva por hora debe ser de al menos 1 hora.");
             }
         }
-    	
-        Lugar lugarDisponible = lugarRepository.obtenerPrimerLugarLibre(idCochera, fechaDesde, fechaHastaTentativa);
-        if (lugarDisponible == null) {
-            throw new IllegalArgumentException("No hay cupo disponible en la cochera para ese rango horario.");
-        }
 
         Vehiculo vehiculo = vehiculoRepository.buscarPorPatente(patente);
         if (vehiculo == null) {
@@ -123,27 +148,54 @@ public class ReservaService {
             throw new IllegalArgumentException("El usuario no existe.");
         }
 
-        
-
         BigDecimal montoFinal = calcularMontoConBeneficios(numeroUsuario, vehiculo);
 
         ReservaId id = new ReservaId(patente, numeroUsuario, idTipoEstadia, fechaDesde);
+        Reserva nuevaReserva;
 
-        Reserva nuevaReserva = new Reserva(
-            vehiculo, 
-            usuario, 
-            tipoEstadia, 
-            fechaHastaTentativa, 
-            null, // La fecha hastaTotal la asignamos cuando se retira el usuario fisicamente.
-            EstadoReserva.PENDIENTE, 
-            montoFinal, 
-            null,
-            null,
-            lugarDisponible
-        );
-        
-        nuevaReserva.setId(id);
-        reservaRepository.guardar(nuevaReserva);
+        // Sección crítica por cochera: doble validación (cupo comercial + lugar físico) y persistencia inicial
+        Object lockCochera = LOCKS_COCHERA.computeIfAbsent(idCochera, k -> new Object());
+        synchronized (lockCochera) {
+            // 1. Validación de cupo comercial por cochera + tipo de estadía
+            CocheraTipoEstadia config = cocheraTipoEstadiaRepository.buscarPorClave(idCochera, idTipoEstadia);
+            if (config == null || config.getCupo() <= 0) {
+                throw new IllegalArgumentException(
+                    "La cochera seleccionada no tiene habilitada la modalidad '" + tipoEstadia.getDescripcion() + "'."
+                );
+            }
+
+            long reservasSolapadasModalidad = reservaRepository.contarReservasSolapadasPorCocheraYTipoEstadia(
+                idCochera, idTipoEstadia, fechaDesde, fechaHastaTentativa
+            );
+            if (reservasSolapadasModalidad >= config.getCupo()) {
+                throw new IllegalArgumentException(
+                    "No queda cupo disponible para '" + tipoEstadia.getDescripcion() +
+                    "' en esta cochera para el rango horario seleccionado."
+                );
+            }
+
+            // 2. Validación de disponibilidad física real en Lugar
+            Lugar lugarDisponible = lugarRepository.obtenerPrimerLugarLibre(idCochera, fechaDesde, fechaHastaTentativa);
+            if (lugarDisponible == null) {
+                throw new IllegalArgumentException("No hay lugares físicos disponibles en la cochera para ese rango horario.");
+            }
+
+            nuevaReserva = new Reserva(
+                vehiculo, 
+                usuario, 
+                tipoEstadia, 
+                fechaHastaTentativa, 
+                null, // La fecha hastaTotal la asignamos cuando se retira el usuario fisicamente.
+                EstadoReserva.PENDIENTE, 
+                montoFinal, 
+                null,
+                null,
+                lugarDisponible
+            );
+            
+            nuevaReserva.setId(id);
+            reservaRepository.guardar(nuevaReserva);
+        }
 
         // Seña, ahora PagoService define si corresponde BONIFICADO para los premium o PENDIENTE
         Pago nuevoPagoSenia = pagoService.registrarPagoPorMonto(montoFinal);

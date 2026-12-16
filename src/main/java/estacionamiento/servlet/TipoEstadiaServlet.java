@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.util.List;
 
 import estacionamiento.domain.TipoEstadia;
+import estacionamiento.repository.mysql.CocheraTipoEstadiaRepositoryMySQL;
 import estacionamiento.repository.mysql.TipoEstadiaRepositoryMySQL;
 import estacionamiento.service.TipoEstadiaService;
 import estacionamiento.util.AppLogger;
@@ -25,7 +26,8 @@ public class TipoEstadiaServlet extends HttpServlet {
     @Override
     public void init() throws ServletException {
         this.tipoEstadiaService = new TipoEstadiaService(
-            new TipoEstadiaRepositoryMySQL()
+            new TipoEstadiaRepositoryMySQL(),
+            new CocheraTipoEstadiaRepositoryMySQL()
         );
     }
 
@@ -70,13 +72,8 @@ public class TipoEstadiaServlet extends HttpServlet {
                     String descripcion =
                         request.getParameter("descripcion");
 
-                    int cupo = Integer.parseInt(
-                        request.getParameter("cupo")
-                    );
-
                     TipoEstadia nuevoTipo = new TipoEstadia();
                     nuevoTipo.setDescripcion(descripcion);
-                    nuevoTipo.setCupo(cupo);
 
                     tipoEstadiaService.registrarTipoEstadia(nuevoTipo);
 
@@ -95,13 +92,8 @@ public class TipoEstadiaServlet extends HttpServlet {
                     String descripcion =
                         request.getParameter("descripcion");
 
-                    int cupo = Integer.parseInt(
-                        request.getParameter("cupo")
-                    );
-
                     TipoEstadia nuevosDatos = new TipoEstadia();
                     nuevosDatos.setDescripcion(descripcion);
-                    nuevosDatos.setCupo(cupo);
 
                     tipoEstadiaService.actualizarTipoEstadia(
                         numero, nuevosDatos
@@ -140,7 +132,7 @@ public class TipoEstadiaServlet extends HttpServlet {
 
         } catch (NumberFormatException e) {
             request.setAttribute(
-                "error", "El número y el cupo deben ser valores válidos."
+                "error", "El número del tipo de estadía debe ser un valor válido."
             );
             doGet(request, response);
 
@@ -149,9 +141,7 @@ public class TipoEstadiaServlet extends HttpServlet {
             doGet(request, response);
 
         } catch (Exception e) {
-
-            System.err.println("ERROR AL GESTIONAR TIPO DE ESTADIA:");
-            e.printStackTrace();
+            AppLogger.error("Error al gestionar tipo de estadía", e);
 
             request.setAttribute(
                 "error",

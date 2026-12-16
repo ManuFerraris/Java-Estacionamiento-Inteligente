@@ -115,8 +115,8 @@
                                 <div class="bg-warning bg-opacity-10 rounded-circle d-inline-flex p-3 mb-3">
                                     <i class="bi bi-grid-3x3 fs-1 text-warning"></i>
                                 </div>
-                                <h5 class="text-dark fw-bold mb-2">Lugares y Estadías</h5>
-                                <p class="text-muted small mb-0">Gestión de lugares por cochera y asignación de estadías.</p>
+                                <h5 class="text-dark fw-bold mb-2">Lugares Físicos</h5>
+                                <p class="text-muted small mb-0">Gestión de boxes y espacios físicos por cochera.</p>
                             </div>
                         </div>
                     </a>
@@ -131,7 +131,7 @@
                                     <i class="bi bi-clock-history fs-1 text-secondary"></i>
                                 </div>
                                 <h5 class="text-dark fw-bold mb-2">Tipos de Estadía</h5>
-                                <p class="text-muted small mb-0">Creación y configuración de cupos de tiempo.</p>
+                                <p class="text-muted small mb-0">Catálogo de modalidades de estadía (cupos configurados por cochera).</p>
                             </div>
                         </div>
                     </a>

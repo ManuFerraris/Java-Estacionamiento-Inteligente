@@ -26,8 +26,8 @@ public class ReservaRepositoryMySQL implements ReservaRepository {
             em.getTransaction().begin();
             em.merge(reserva);
             em.getTransaction().commit();
-            System.out.println("MySQL: Reserva registrada correctamente en la base de datos.");
-            System.out.println("Reserva guardada: "+ reserva+"\n");
+            //System.out.println("MySQL: Reserva registrada correctamente en la base de datos.");
+            //System.out.println("Reserva guardada: "+ reserva+"\n");
         } catch (Exception e) {
             if (em.getTransaction().isActive()) {
                 em.getTransaction().rollback();
@@ -215,20 +215,27 @@ public class ReservaRepositoryMySQL implements ReservaRepository {
 	}
 
 	@Override
-	public boolean tieneReservasActivasPorLugarYTipoEstadia(int codigoLugar, int numeroTipoEstadia) {
+	public long contarReservasSolapadasPorCocheraYTipoEstadia(int codigoCochera, int numeroTipoEstadia, LocalDateTime fechaDesde, LocalDateTime fechaHasta) {
 	    EntityManager em = emf.createEntityManager();
 	    try {
+	        LocalDateTime inicioConBuffer = fechaDesde.minusMinutes(10);
+	        LocalDateTime finConBuffer = fechaHasta.plusMinutes(10);
+
 	        String jpql = "SELECT COUNT(r) FROM Reserva r " +
-	                      "WHERE r.lugar.codigo = :codigoLugar " +
+	                      "WHERE r.lugar.cochera.codigo = :codigoCochera " +
 	                      "AND r.tipoEstadia.numero = :numeroTipoEstadia " +
 	                      "AND r.estado IN (estacionamiento.domain.EstadoReserva.PENDIENTE, " +
 	                      "                 estacionamiento.domain.EstadoReserva.EN_CURSO, " +
-	                      "                 estacionamiento.domain.EstadoReserva.SALIDA_PARCIAL)";
+	                      "                 estacionamiento.domain.EstadoReserva.SALIDA_PARCIAL) " +
+	                      "AND (r.id.fechaDesde < :fechaHasta AND r.fechaHastaTentativa > :fechaDesde)";
+
 	        Long count = em.createQuery(jpql, Long.class)
-	                       .setParameter("codigoLugar", codigoLugar)
+	                       .setParameter("codigoCochera", codigoCochera)
 	                       .setParameter("numeroTipoEstadia", numeroTipoEstadia)
+	                       .setParameter("fechaDesde", inicioConBuffer)
+	                       .setParameter("fechaHasta", finConBuffer)
 	                       .getSingleResult();
-	        return count != null && count > 0;
+	        return count != null ? count : 0L;
 	    } finally {
 	        em.close();
 	    }

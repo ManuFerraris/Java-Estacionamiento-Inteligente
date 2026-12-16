@@ -185,6 +185,15 @@
 
                                                 <% if (!inactiva) { %>
 
+                                                    <% if (usuarioSesion != null && usuarioSesion.getRol() == RolesUsuario.ADMIN) { %>
+                                                        <!-- CONFIGURAR CUPOS POR TIPO DE ESTADÍA -->
+                                                        <a href="<%= request.getContextPath() %>/cupos-cochera-encargado?idCochera=<%= cochera.getCodigo() %>"
+                                                           class="btn btn-outline-primary btn-sm"
+                                                           title="Configurar Cupos por Tipo de Estadía">
+                                                            <i class="bi bi-sliders"></i>
+                                                        </a>
+                                                    <% } %>
+
                                                     <!-- EDITAR -->
                                                     <button type="button"
                                                             class="btn btn-warning btn-sm text-dark btn-editar"

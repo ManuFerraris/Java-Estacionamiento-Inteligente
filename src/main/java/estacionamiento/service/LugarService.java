@@ -5,17 +5,32 @@ import java.util.List;
 
 import estacionamiento.domain.Cochera;
 import estacionamiento.domain.Lugar;
+import estacionamiento.repository.CocheraTipoEstadiaRepository;
 import estacionamiento.repository.mysql.CocheraRepositoryMySQL;
+import estacionamiento.repository.mysql.CocheraTipoEstadiaRepositoryMySQL;
 import estacionamiento.repository.mysql.LugarRepositoryMySQL;
 
 public class LugarService {
 
     private final LugarRepositoryMySQL lugarRepository;
     private final CocheraRepositoryMySQL cocheraRepository;
+    private final CocheraTipoEstadiaRepository cocheraTipoEstadiaRepository;
 
     public LugarService(LugarRepositoryMySQL lugarRepository) {
+        this(
+            lugarRepository,
+            new CocheraRepositoryMySQL(),
+            new CocheraTipoEstadiaRepositoryMySQL()
+        );
+    }
+
+    public LugarService(
+            LugarRepositoryMySQL lugarRepository,
+            CocheraRepositoryMySQL cocheraRepository,
+            CocheraTipoEstadiaRepository cocheraTipoEstadiaRepository) {
         this.lugarRepository = lugarRepository;
-        this.cocheraRepository = new CocheraRepositoryMySQL();
+        this.cocheraRepository = cocheraRepository;
+        this.cocheraTipoEstadiaRepository = cocheraTipoEstadiaRepository;
     }
 
     // Validar los datos del lugar
@@ -112,6 +127,13 @@ public class LugarService {
 
         validarDatos(lugarActualizado);
 
+        // Si el lugar se reasigna a otra cochera, validamos que la cochera origen no quede con más cupos que lugares activos
+        Integer cocheraOrigen = (lugarExistente.getCochera() != null) ? lugarExistente.getCochera().getCodigo() : null;
+        Integer cocheraDestino = (lugarActualizado.getCochera() != null) ? lugarActualizado.getCochera().getCodigo() : null;
+        if (cocheraOrigen != null && !cocheraOrigen.equals(cocheraDestino)) {
+            validarCapacidadCuposTrasPerderLugar(cocheraOrigen);
+        }
+
         lugarExistente.setNumeroPiso(lugarActualizado.getNumeroPiso());
         lugarExistente.setDescripcion(
             lugarActualizado.getDescripcion().trim()
@@ -138,7 +160,25 @@ public class LugarService {
             );
         }
 
+        if (lugar.getCochera() != null && lugar.getCochera().getCodigo() != null) {
+            validarCapacidadCuposTrasPerderLugar(lugar.getCochera().getCodigo());
+        }
+
         lugarRepository.darDeBajaLugar(codigo);
+    }
+
+    private void validarCapacidadCuposTrasPerderLugar(Integer codigoCochera) {
+        long lugaresActivosActuales = lugarRepository.contarLugaresActivosPorCochera(codigoCochera);
+        long lugaresActivosRestantes = Math.max(0L, lugaresActivosActuales - 1);
+        int sumaCuposConfigurados = cocheraTipoEstadiaRepository.sumarCuposPorCochera(codigoCochera);
+
+        if (sumaCuposConfigurados > lugaresActivosRestantes) {
+            throw new IllegalArgumentException(
+                "No se puede dar de baja o mover el lugar porque la cochera tiene " + sumaCuposConfigurados +
+                " cupo(s) configurado(s) y quedarían solo " + lugaresActivosRestantes +
+                " lugar(es) físico(s) activo(s). Reduzca primero los cupos de la cochera."
+            );
+        }
     }
 
     // REACTIVACIÓN

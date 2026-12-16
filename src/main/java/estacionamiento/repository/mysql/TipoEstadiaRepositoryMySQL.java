@@ -61,10 +61,9 @@ public class TipoEstadiaRepositoryMySQL implements TipoEstadiaRepository {
             
             if (teExistente != null) {
                 teExistente.setDescripcion(tipoEstadiaNuevosDatos.getDescripcion());
-                teExistente.setCupo(tipoEstadiaNuevosDatos.getCupo());
                 
                 em.getTransaction().commit();
-                System.out.println("MySQL: Cupo actualizado correctamente en BD.");
+                System.out.println("MySQL: Tipo de estadía actualizado correctamente en BD.");
             } else {
                 em.getTransaction().rollback();
                 throw new IllegalArgumentException("MySQL: No se encontró el tipo de estadía.");

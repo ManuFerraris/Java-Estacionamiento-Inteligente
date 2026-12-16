@@ -9,7 +9,7 @@
         <class>estacionamiento.domain.Lugar</class>
 		<class>estacionamiento.domain.Cochera</class>
         <class>estacionamiento.domain.HistoricoSalidas</class>
-        <class>estacionamiento.domain.LugarTipoEstadia</class>
+        <class>estacionamiento.domain.CocheraTipoEstadia</class>
         <class>estacionamiento.domain.PagoSuscripcion</class>
         <class>estacionamiento.domain.Reserva</class>
         <class>estacionamiento.domain.Suscripcion</class>
@@ -25,7 +25,7 @@
         <class>estacionamiento.domain.AsignacionCochera</class>
         <class>estacionamiento.domain.claves.BeneficioId</class>
         <class>estacionamiento.domain.claves.HistoricoSalidasId</class>
-        <class>estacionamiento.domain.claves.LugarTipoEstadiaId</class>
+        <class>estacionamiento.domain.claves.CocheraTipoEstadiaId</class>
         <class>estacionamiento.domain.claves.PagoSuscripcionId</class>
         <class>estacionamiento.domain.claves.PrecioHistoricoTPId</class>
         <class>estacionamiento.domain.claves.PrecioHistoricoTVId</class>

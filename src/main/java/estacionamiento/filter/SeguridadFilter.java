@@ -76,9 +76,12 @@ public class SeguridadFilter implements Filter {
 	    boolean esRutaOficina = path.endsWith("-oficina")
 	            || path.equals("/usuarios")
 	            || path.equals("/suscripciones")
-	            || path.equals("/tipos-plan");
+	            || path.equals("/tipos-plan")
+	            || path.equals("/tipoEstadia")
+	            || path.equals("/LugarServlet");
 
 	    boolean esRutaEncargado = path.endsWith("-encargado")
+	            || path.equals("/cupos-cochera-encargado")
 	            || path.equals("/terminal-barrera")
 	            || path.equals("/api/control-barrera");
 

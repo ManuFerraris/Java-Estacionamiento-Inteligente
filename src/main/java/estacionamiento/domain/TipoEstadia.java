@@ -22,18 +22,17 @@ public class TipoEstadia {
 	@Column(name="descripcion", nullable = false)
 	private String descripcion;
 	
-	@Column(name="cupo", nullable = false)
-	private int cupo;
-	
 	@OneToMany(mappedBy = "tipoEstadia", targetEntity = Reserva.class)
 	private List<Reserva> reservas;
+
+	@OneToMany(mappedBy = "tipoEstadia", targetEntity = CocheraTipoEstadia.class)
+	private List<CocheraTipoEstadia> cuposPorCochera;
 	
 	public TipoEstadia(){}
 	
-	public TipoEstadia(int numero, String descripcion, int cupo){
+	public TipoEstadia(int numero, String descripcion){
 		this.numero = numero;
 		this.descripcion = descripcion;
-		this.cupo = cupo;
 	}
 
 	public int getNumero() {
@@ -52,18 +51,19 @@ public class TipoEstadia {
 		this.descripcion = descripcion;
 	}
 
-	public int getCupo() {
-		return cupo;
-	}
-
-	public void setCupo(int cupo) {
-		this.cupo = cupo;
-	}
 	public List<Reserva> getReservas() {
 	    return reservas;
 	}
 
 	public void setReservas(List<Reserva> reservas) {
 	    this.reservas = reservas;
+	}
+
+	public List<CocheraTipoEstadia> getCuposPorCochera() {
+	    return cuposPorCochera;
+	}
+
+	public void setCuposPorCochera(List<CocheraTipoEstadia> cuposPorCochera) {
+	    this.cuposPorCochera = cuposPorCochera;
 	}
 }

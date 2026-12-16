@@ -36,6 +36,9 @@ public class Cochera {
 	
 	@OneToMany(mappedBy = "cochera", targetEntity = AsignacionCochera.class)
     private List<AsignacionCochera> asignacionesEncargados;
+
+	@OneToMany(mappedBy = "cochera", targetEntity = CocheraTipoEstadia.class)
+	private List<CocheraTipoEstadia> cuposPorEstadia;
 	
 	public Cochera() {}
 	
@@ -100,5 +103,13 @@ public class Cochera {
 
 	public void setFechaBaja(java.time.LocalDate fechaBaja) {
 	    this.fechaBaja = fechaBaja;
+	}
+
+	public List<CocheraTipoEstadia> getCuposPorEstadia() {
+	    return cuposPorEstadia;
+	}
+
+	public void setCuposPorEstadia(List<CocheraTipoEstadia> cuposPorEstadia) {
+	    this.cuposPorEstadia = cuposPorEstadia;
 	}
 }
