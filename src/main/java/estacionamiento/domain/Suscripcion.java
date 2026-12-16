@@ -1,6 +1,7 @@
 package estacionamiento.domain;
 
 import jakarta.persistence.*;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import estacionamiento.domain.claves.SuscripcionId;
 
@@ -30,6 +31,9 @@ public class Suscripcion {
 	@Enumerated(EnumType.STRING) 
 	@Column(name="estado", columnDefinition = "VARCHAR(30)", nullable=false)
 	private EstadoSuscripcion estado;
+
+	@Column(name="ultimo_aviso_ciclo_hasta", nullable=true)
+	private LocalDate ultimoAvisoCicloHasta;
 	
 	public Suscripcion() {}
 	
@@ -109,6 +113,13 @@ public class Suscripcion {
 	public void setEstado(EstadoSuscripcion estado) {
 		this.estado = estado;
 	}
-	
+
+	public LocalDate getUltimoAvisoCicloHasta() {
+		return ultimoAvisoCicloHasta;
+	}
+
+	public void setUltimoAvisoCicloHasta(LocalDate ultimoAvisoCicloHasta) {
+		this.ultimoAvisoCicloHasta = ultimoAvisoCicloHasta;
+	}
 	
 }
