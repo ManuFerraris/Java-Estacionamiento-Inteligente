@@ -1,4 +1,6 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8"%>
+<%@ page import="estacionamiento.util.HtmlEscapeUtil" %>
+<%@ page import="estacionamiento.util.CsrfTokenUtil" %>
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -27,18 +29,19 @@
                         </div>
 
                         <% if (error != null) { %>
-                            <div class="alert alert-danger small rounded-3"><%= error %></div>
+                            <div class="alert alert-danger small rounded-3"><%= HtmlEscapeUtil.escapeHtml(error) %></div>
                         <% } %>
                         <% if (exito != null) { %>
-                            <div class="alert alert-success small rounded-3"><%= exito %></div>
+                            <div class="alert alert-success small rounded-3"><%= HtmlEscapeUtil.escapeHtml(exito) %></div>
                         <% } %>
 
                         <form action="<%= request.getContextPath() %>/recuperar-clave" method="POST">
+                            <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
                             <div class="mb-3">
                                 <label class="form-label small fw-bold text-muted">Correo electrónico</label>
                                 <input type="email" name="mail" class="form-control" required autofocus
                                        placeholder="tu@correo.com"
-                                       value="<%= mailIngresado != null ? mailIngresado : "" %>">
+                                       value="<%= HtmlEscapeUtil.escapeHtml(mailIngresado) %>">
                             </div>
                             <button type="submit" class="btn btn-primary w-100 fw-bold py-2">
                                 <i class="bi bi-send me-1"></i>Enviar enlace

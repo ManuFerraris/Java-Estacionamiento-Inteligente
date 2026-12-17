@@ -54,6 +54,7 @@
                         <form action="<%= request.getContextPath() %>/cocheras-oficina"
                               method="POST" id="formCochera">
 
+                            <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
                             <input type="hidden" name="accion" id="accionForm" value="crear">
                             <input type="hidden" name="codigo" id="codigoCochera">
 
@@ -210,6 +211,7 @@
                                                     <form action="<%= request.getContextPath() %>/cocheras-oficina"
                                                           method="POST" class="m-0">
 
+                                                        <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
                                                         <input type="hidden" name="accion" value="bajaLogica">
                                                         <input type="hidden" name="codigo"
                                                                value="<%= cochera.getCodigo() %>">
@@ -230,6 +232,7 @@
                                                     <form action="<%= request.getContextPath() %>/cocheras-oficina"
                                                           method="POST" class="m-0">
 
+                                                        <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
                                                         <input type="hidden" name="accion" value="altaLogica">
                                                         <input type="hidden" name="codigo"
                                                                value="<%= cochera.getCodigo() %>">
@@ -281,6 +284,9 @@
         String error = (String) request.getAttribute("error");
         String exito = (String) request.getAttribute("exito");
     %>
+    <div id="flashCocheras" class="d-none"
+         data-error="<%= HtmlEscapeUtil.escapeHtml(error) %>"
+         data-exito="<%= HtmlEscapeUtil.escapeHtml(exito) %>"></div>
 
     <script>
 
@@ -346,27 +352,26 @@
             document.getElementById("btnCancelar").classList.add("d-none");
         }
 
-        <% if (error != null && !error.isEmpty()) { %>
-
-            Swal.fire({
-                icon: "error",
-                title: "Hubo un problema",
-                text: "<%= escaparHTML(error) %>",
-                confirmButtonColor: "#d33"
-            });
-
-        <% } %>
-
-        <% if (exito != null && !exito.isEmpty()) { %>
-
-            Swal.fire({
-                icon: "success",
-                title: "¡Operación Exitosa!",
-                text: "<%= escaparHTML(exito) %>",
-                confirmButtonColor: "#198754"
-            });
-
-        <% } %>
+        (function() {
+            var flash = document.getElementById("flashCocheras");
+            if (!flash) return;
+            if (flash.dataset.error) {
+                Swal.fire({
+                    icon: "error",
+                    title: "Hubo un problema",
+                    text: flash.dataset.error,
+                    confirmButtonColor: "#d33"
+                });
+            }
+            if (flash.dataset.exito) {
+                Swal.fire({
+                    icon: "success",
+                    title: "¡Operación Exitosa!",
+                    text: flash.dataset.exito,
+                    confirmButtonColor: "#198754"
+                });
+            }
+        })();
 
     </script>
 	<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>

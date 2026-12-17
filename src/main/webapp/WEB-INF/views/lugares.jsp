@@ -39,6 +39,7 @@
 
                     <div class="card-body">
                         <form action="<%= request.getContextPath() %>/LugarServlet" method="POST">
+                            <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
                             <input type="hidden" name="accion" id="accionForm" value="crear">
                             <input type="hidden" name="codigoLugarEdit" id="codigoLugarEdit" value="">
 
@@ -67,7 +68,7 @@
                                                 if (c.getFechaBaja() == null) {
                                     %>
                                     <option value="<%= c.getCodigo() %>">
-                                        <%= c.getNombre() %> - <%= c.getDireccion() %>
+                                        <%= HtmlEscapeUtil.escapeHtml(c.getNombre()) %> - <%= HtmlEscapeUtil.escapeHtml(c.getDireccion()) %>
                                     </option>
                                     <%
                                                 }
@@ -129,14 +130,14 @@
                                     </td>
 
                                     <td>
-                                        <%= (l.getCochera() != null) ? l.getCochera().getNombre() : "N/A" %>
+                                        <%= HtmlEscapeUtil.escapeHtml((l.getCochera() != null) ? l.getCochera().getNombre() : "N/A") %>
                                     </td>
 
                                     <td>
                                         <% if (l.getFechaBaja() != null) { %>
                                             <span class="badge bg-danger">Inactivo</span>
                                         <% } else { %>
-                                            <%= l.getDescripcion() %>
+                                            <%= HtmlEscapeUtil.escapeHtml(l.getDescripcion()) %>
                                         <% } %>
                                     </td>
 
@@ -146,19 +147,19 @@
                                             <% if (l.getFechaBaja() == null) { %>
 
                                                 <!-- EDITAR -->
-                                                <button class="btn btn-sm btn-warning text-dark"
+                                                <button type="button"
+                                                        class="btn btn-sm btn-warning text-dark btn-editar-lugar"
                                                         title="Editar"
-                                                        onclick="cargarEdicion(
-                                                            '<%= l.getCodigo() %>',
-                                                            '<%= l.getNumeroPiso() %>',
-                                                            '<%= l.getDescripcion().replace("'", "\\'") %>',
-                                                            '<%= (l.getCochera() != null) ? l.getCochera().getCodigo() : "" %>'
-                                                        )">
+                                                        data-codigo="<%= l.getCodigo() %>"
+                                                        data-piso="<%= l.getNumeroPiso() %>"
+                                                        data-descripcion="<%= HtmlEscapeUtil.escapeHtml(l.getDescripcion()) %>"
+                                                        data-cochera="<%= (l.getCochera() != null) ? l.getCochera().getCodigo() : "" %>">
                                                     <i class="bi bi-pencil-square"></i>
                                                 </button>
 
                                                 <!-- BAJA LÓGICA -->
                                                 <form action="<%= request.getContextPath() %>/LugarServlet" method="POST" class="m-0">
+                                                    <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
                                                     <input type="hidden" name="accion" value="bajaLogica">
                                                     <input type="hidden" name="codigoLugar"
                                                            value="<%= l.getCodigo() %>">
@@ -175,6 +176,7 @@
 
                                                 <!-- REACTIVAR -->
                                                 <form action="<%= request.getContextPath() %>/LugarServlet" method="POST" class="m-0">
+                                                    <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
                                                     <input type="hidden" name="accion" value="altaLogica">
                                                     <input type="hidden" name="codigoLugar"
                                                            value="<%= l.getCodigo() %>">
@@ -212,22 +214,41 @@
         </div>
     </div>
 
-    <script>
-        <% if (request.getAttribute("error") != null) { %>
-            Swal.fire({
-                icon: 'error',
-                title: 'Error',
-                text: '<%= request.getAttribute("error") %>'
-            });
-        <% } %>
+    <div id="flashLugares" class="d-none"
+         data-error="<%= HtmlEscapeUtil.escapeHtml(request.getAttribute("error")) %>"
+         data-exito="<%= HtmlEscapeUtil.escapeHtml(request.getAttribute("exito")) %>"></div>
 
-        <% if (request.getAttribute("exito") != null) { %>
-            Swal.fire({
-                icon: 'success',
-                title: '¡Éxito!',
-                text: '<%= request.getAttribute("exito") %>'
+    <script>
+        (function() {
+            var flash = document.getElementById('flashLugares');
+            if (flash) {
+                if (flash.dataset.error) {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: flash.dataset.error
+                    });
+                }
+                if (flash.dataset.exito) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: '¡Éxito!',
+                        text: flash.dataset.exito
+                    });
+                }
+            }
+        })();
+
+        document.querySelectorAll('.btn-editar-lugar').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                cargarEdicion(
+                    this.dataset.codigo,
+                    this.dataset.piso,
+                    this.dataset.descripcion,
+                    this.dataset.cochera
+                );
             });
-        <% } %>
+        });
 
         function cargarEdicion(codigo, piso, descripcion, cocheraId) {
             document.getElementById('codigoLugarEdit').value = codigo;

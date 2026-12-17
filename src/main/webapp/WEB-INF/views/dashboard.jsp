@@ -45,10 +45,10 @@
                 <div class="card border-0 shadow-sm rounded-4 bg-primary text-white overflow-hidden position-relative">
                     <div class="card-body p-4 p-md-5">
                         <div class="position-relative z-1">
-                            <h2 class="fw-bold mb-2">¡Hola, <%= u.getNombre() %>!</h2>
+                            <h2 class="fw-bold mb-2">¡Hola, <%= HtmlEscapeUtil.escapeHtml(u.getNombre()) %>!</h2>
                             <p class="mb-0 fs-5 opacity-75">Bienvenido al panel principal del Sistema Inteligente de Estacionamiento.</p>
                             <span class="badge bg-light text-primary mt-3 px-3 py-2 rounded-pill shadow-sm">
-                                Perfil: <%= rolUsuario %>
+                                Perfil: <%= HtmlEscapeUtil.escapeHtml(rolUsuario) %>
                             </span>
                         </div>
                         <i class="bi bi-car-front-fill icono-fondo text-white z-0"></i>

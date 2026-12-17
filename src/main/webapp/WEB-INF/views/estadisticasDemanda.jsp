@@ -37,7 +37,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>EstadÌsticas de Demanda</title>
+    <title>Estad√≠sticas de Demanda</title>
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
@@ -78,7 +78,7 @@
                 Demanda y Uso del Espacio Urbano
             </h2>
             <p class="text-muted">
-                An·lisis de reservas por categorÌa de vehÌculo y estado.
+                An√°lisis de reservas por categor√≠a de veh√≠culo y estado.
             </p>
         </div>
 
@@ -98,19 +98,19 @@
                 <div class="col-md-3">
                     <label class="form-label fw-bold text-muted">Desde</label>
                     <input type="date" name="desde" class="form-control"
-                           value="<%= filtroDesde != null ? filtroDesde : "" %>">
+                           value="<%= HtmlEscapeUtil.escapeHtml(filtroDesde) %>">
                 </div>
 
                 <div class="col-md-3">
                     <label class="form-label fw-bold text-muted">Hasta</label>
                     <input type="date" name="hasta" class="form-control"
-                           value="<%= filtroHasta != null ? filtroHasta : "" %>">
+                           value="<%= HtmlEscapeUtil.escapeHtml(filtroHasta) %>">
                 </div>
 
                 <div class="col-md-3">
-                    <label class="form-label fw-bold text-muted">Tipo de vehÌculo</label>
+                    <label class="form-label fw-bold text-muted">Tipo de veh√≠culo</label>
                     <select name="tipoVehiculo" class="form-select">
-                        <option value="">Todos los vehÌculos</option>
+                        <option value="">Todos los veh√≠culos</option>
                         <option value="Auto" <%= "Auto".equals(filtroTipo) ? "selected" : "" %>>Auto</option>
                         <option value="Moto" <%= "Moto".equals(filtroTipo) ? "selected" : "" %>>Moto</option>
                         <option value="Pick-up" <%= "Pick-up".equals(filtroTipo) ? "selected" : "" %>>Pick-up</option>
@@ -146,7 +146,7 @@
     <% if (error != null) { %>
         <div class="alert alert-danger">
             <i class="bi bi-exclamation-triangle-fill me-2"></i>
-            <%= error %>
+            <%= HtmlEscapeUtil.escapeHtml(error) %>
         </div>
     <% } %>
 
@@ -210,9 +210,9 @@
         <div class="card-body p-4">
             <div class="d-flex justify-content-between align-items-center mb-2">
                 <div>
-                    <h5 class="fw-bold mb-1">Ratio de concreciÛn</h5>
+                    <h5 class="fw-bold mb-1">Ratio de concreci√≥n</h5>
                     <p class="text-muted small mb-0">
-                        ProporciÛn de reservas finalizadas sobre finalizadas y canceladas.
+                        Proporci√≥n de reservas finalizadas sobre finalizadas y canceladas.
                     </p>
                 </div>
                 <h2 class="text-success fw-bold mb-0">
@@ -229,13 +229,13 @@
         </div>
     </div>
 
-    <!-- GR¡FICOS -->
+    <!-- GR√ÅFICOS -->
     <div class="row g-4">
 
         <div class="col-lg-6">
             <div class="card border-0 shadow-sm rounded-4 h-100">
                 <div class="card-body p-4">
-                    <h5 class="fw-bold mb-3">Demanda por tipo de vehÌculo</h5>
+                    <h5 class="fw-bold mb-3">Demanda por tipo de veh√≠culo</h5>
                     <div class="chart-container">
                         <canvas id="graficoVehiculos"></canvas>
                     </div>
@@ -260,8 +260,11 @@
 
 <script>
     const etiquetasVehiculos = [
-        <% for (int i = 0; i < porVehiculo.size(); i++) { %>
-            "<%= porVehiculo.get(i).getTipoVehiculo().replace("\\", "\\\\").replace("\"", "\\\"") %>"<%= i < porVehiculo.size() - 1 ? "," : "" %>
+        <% for (int i = 0; i < porVehiculo.size(); i++) {
+            String etq = porVehiculo.get(i).getTipoVehiculo();
+            String etqJs = etq == null ? "" : etq.replace("\\", "\\\\").replace("\"", "\\\"").replace("<", "\\u003c").replace(">", "\\u003e").replace("\r", " ").replace("\n", " ");
+        %>
+            "<%= etqJs %>"<%= i < porVehiculo.size() - 1 ? "," : "" %>
         <% } %>
     ];
 

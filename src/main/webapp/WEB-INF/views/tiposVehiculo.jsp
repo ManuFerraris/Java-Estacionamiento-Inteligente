@@ -51,6 +51,10 @@
                               id="formTipoVehiculo">
 
                             <input type="hidden"
+                                   name="_csrf"
+                                   value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
+
+                            <input type="hidden"
                                    name="accion"
                                    id="accionForm"
                                    value="crear">
@@ -163,7 +167,7 @@
                                     </td>
 
                                     <td class="fw-semibold text-primary">
-                                        <%= tipoVehiculo.getNombre() %>
+                                        <%= HtmlEscapeUtil.escapeHtml(tipoVehiculo.getNombre()) %>
                                     </td>
 
                                     <td>
@@ -172,12 +176,10 @@
 
                                             <!-- Editar -->
                                             <button type="button"
-                                                    class="btn btn-warning btn-sm text-dark"
+                                                    class="btn btn-warning btn-sm text-dark btn-editar-tv"
                                                     title="Editar Tipo de Vehículo"
-                                                    onclick="cargarDatosEdicion(
-                                                        '<%= tipoVehiculo.getNumero() %>',
-                                                        '<%= tipoVehiculo.getNombre() %>'
-                                                    )">
+                                                    data-numero="<%= tipoVehiculo.getNumero() %>"
+                                                    data-nombre="<%= HtmlEscapeUtil.escapeHtml(tipoVehiculo.getNombre()) %>">
 
                                                 <i class="bi bi-pencil-square"></i>
 
@@ -188,6 +190,10 @@
                                             <form action="<%= request.getContextPath() %>/tiposVehiculo-oficina"
                                                   method="POST"
                                                   class="m-0">
+
+                                                <input type="hidden"
+                                                       name="_csrf"
+                                                       value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
 
                                                 <input type="hidden"
                                                        name="accion"
@@ -262,6 +268,11 @@
     %>
 
 
+    <div id="flashMensajesTV"
+         data-error="<%= HtmlEscapeUtil.escapeHtml(error) %>"
+         data-exito="<%= HtmlEscapeUtil.escapeHtml(exito) %>"
+         class="d-none"></div>
+
     <script>
 
         function cargarDatosEdicion(numero, nombre) {
@@ -318,28 +329,29 @@
         }
 
 
-        <% if (error != null && !error.isEmpty()) { %>
+        document.querySelectorAll('.btn-editar-tv').forEach(btn => {
+            btn.addEventListener('click', () => {
+                cargarDatosEdicion(btn.dataset.numero, btn.dataset.nombre || '');
+            });
+        });
 
+        const flashTV = document.getElementById('flashMensajesTV');
+        if (flashTV && flashTV.dataset.error) {
             Swal.fire({
                 icon: 'error',
                 title: 'Hubo un problema',
-                text: `<%= error %>`,
+                text: flashTV.dataset.error,
                 confirmButtonColor: '#d33'
             });
-
-        <% } %>
-
-
-        <% if (exito != null && !exito.isEmpty()) { %>
-
+        }
+        if (flashTV && flashTV.dataset.exito) {
             Swal.fire({
                 icon: 'success',
                 title: '¡Operación Exitosa!',
-                text: `<%= exito %>`,
+                text: flashTV.dataset.exito,
                 confirmButtonColor: '#198754'
             });
-
-        <% } %>
+        }
 
     </script>
 	<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>

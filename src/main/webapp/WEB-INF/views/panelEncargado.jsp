@@ -124,8 +124,8 @@
                 <div>
                     <span class="badge bg-primary mb-1"><i class="bi bi-shield-lock-fill me-1"></i>Puesto Operativo de Barrera</span>
                     <h3 class="fw-bold text-dark mb-0">
-                        <%= cocheraActual.getNombre() %> 
-                        <small class="text-muted fs-6 fw-normal ms-2"><i class="bi bi-geo-alt-fill text-danger"></i> <%= cocheraActual.getDireccion() %></small>
+                        <%= HtmlEscapeUtil.escapeHtml(cocheraActual.getNombre()) %> 
+                        <small class="text-muted fs-6 fw-normal ms-2"><i class="bi bi-geo-alt-fill text-danger"></i> <%= HtmlEscapeUtil.escapeHtml(cocheraActual.getDireccion()) %></small>
                     </h3>
                 </div>
 
@@ -148,7 +148,7 @@
                             <select name="idCochera" class="form-select form-select-sm fw-bold border-primary" onchange="this.form.submit()">
                                 <% for (Cochera c : misCocheras) { %>
                                     <option value="<%= c.getCodigo() %>" <%= c.getCodigo().equals(cocheraActual.getCodigo()) ? "selected" : "" %>>
-                                        Cambiar a: <%= c.getNombre() %>
+                                        Cambiar a: <%= HtmlEscapeUtil.escapeHtml(c.getNombre()) %>
                                     </option>
                                 <% } %>
                             </select>
@@ -172,7 +172,7 @@
 					                <i class="bi bi-exclamation-octagon-fill text-danger me-1"></i>Barrera Retenida por Exceso
 					            </h5>
 					            <p class="small text-dark mb-2">
-					                El vehículo <strong><%= reservaPendientePago.getPatenteVehiculo() %></strong> superó el tiempo de tolerancia.
+					                El vehículo <strong><%= HtmlEscapeUtil.escapeHtml(reservaPendientePago.getPatenteVehiculo()) %></strong> superó el tiempo de tolerancia.
 					            </p>
 					            <div class="bg-white p-3 rounded-3 mb-3 text-center border">
 					                <span class="text-muted small d-block">Recargo / Saldo a cobrar ahora:</span>
@@ -181,12 +181,13 @@
 					
 					            <!-- Opción 1: Cobro presencial (Efectivo o Transferencia) -->
 					            <form action="<%= request.getContextPath() %>/panel-encargado" method="POST" class="mb-2">
+					                <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
 					                <input type="hidden" name="accion" value="cobrarEfectivo">
 					                <input type="hidden" name="codigoCochera" value="<%= cocheraActual.getCodigo() %>">
-					                <input type="hidden" name="patente" value="<%= reservaPendientePago.getPatenteVehiculo() %>">
+					                <input type="hidden" name="patente" value="<%= HtmlEscapeUtil.escapeHtml(reservaPendientePago.getPatenteVehiculo()) %>">
 					                <input type="hidden" name="numeroUsuario" value="<%= reservaPendientePago.getNumeroUsuario() %>">
 					                <input type="hidden" name="numeroTipoEstadia" value="<%= reservaPendientePago.getNumeroTipoEstadia() %>">
-					                <input type="hidden" name="fechaDesde" value="<%= reservaPendientePago.getFechaDesde() %>">
+					                <input type="hidden" name="fechaDesde" value="<%= HtmlEscapeUtil.escapeHtml(reservaPendientePago.getFechaDesde()) %>">
 					
 					                <div class="mb-2">
 					                    <select class="form-select form-select-sm fw-semibold" name="tipoPago">
@@ -211,12 +212,13 @@
 					
 					            <!-- Formulario oculto que dispara la apertura automática apenas acredita el Webhook -->
 					            <form action="<%= request.getContextPath() %>/panel-encargado" method="POST" id="formLiberarMP" class="d-none">
+					                <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
 					                <input type="hidden" name="accion" value="liberarPorMP">
 					                <input type="hidden" name="codigoCochera" value="<%= cocheraActual.getCodigo() %>">
-					                <input type="hidden" name="patente" id="mpPatente" value="<%= reservaPendientePago.getPatenteVehiculo() %>">
+					                <input type="hidden" name="patente" id="mpPatente" value="<%= HtmlEscapeUtil.escapeHtml(reservaPendientePago.getPatenteVehiculo()) %>">
 					                <input type="hidden" name="numeroUsuario" id="mpUsuario" value="<%= reservaPendientePago.getNumeroUsuario() %>">
 					                <input type="hidden" name="numeroTipoEstadia" id="mpTipoEstadia" value="<%= reservaPendientePago.getNumeroTipoEstadia() %>">
-					                <input type="hidden" name="fechaDesde" id="mpFechaDesde" value="<%= reservaPendientePago.getFechaDesde() %>">
+					                <input type="hidden" name="fechaDesde" id="mpFechaDesde" value="<%= HtmlEscapeUtil.escapeHtml(reservaPendientePago.getFechaDesde()) %>">
 					            </form>
 					        </div>
 					    </div>
@@ -229,6 +231,7 @@
                         </div>
                         <div class="card-body p-4">
                             <form action="<%= request.getContextPath() %>/panel-encargado" method="POST">
+                                <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
                                 <input type="hidden" name="codigoCochera" value="<%= cocheraActual.getCodigo() %>">
                                 
                                 <div class="mb-3">
@@ -270,6 +273,7 @@
                         </div>
                         <div class="card-body p-4">
                             <form action="<%= request.getContextPath() %>/panel-encargado" method="POST" id="formLugar">
+                                <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
                                 <input type="hidden" name="accion" id="accionLugar" value="crearLugar">
                                 <input type="hidden" name="codigoCochera" value="<%= cocheraActual.getCodigo() %>">
                                 <input type="hidden" name="codigoLugar" id="inputCodigoLugar" value="">
@@ -321,7 +325,7 @@
                                 <% if (cuposCochera != null && !cuposCochera.isEmpty()) {
                                     for (CupoCocheraDTO cupoItem : cuposCochera) { %>
                                         <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                                            <span class="small fw-semibold"><%= cupoItem.getDescripcionTipoEstadia() %></span>
+                                            <span class="small fw-semibold"><%= HtmlEscapeUtil.escapeHtml(cupoItem.getDescripcionTipoEstadia()) %></span>
                                             <span class="badge <%= cupoItem.getCupo() > 0 ? "bg-success" : "bg-secondary" %> rounded-pill">
                                                 <%= cupoItem.getCupo() %> cupo(s)
                                             </span>
@@ -369,6 +373,7 @@
                                 </div>
                             <% } else { %>
                                 <form action="<%= request.getContextPath() %>/panel-encargado" method="POST">
+                                    <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
                                     <input type="hidden" name="accion" value="asignarMensualista">
                                     <input type="hidden" name="codigoCochera" value="<%= cocheraActual.getCodigo() %>">
 
@@ -379,7 +384,7 @@
                                             <% if (listaClientesActivos != null) {
                                                 for (Usuario cli : listaClientesActivos) { %>
                                                     <option value="<%= cli.getNumero() %>">
-                                                        <%= cli.getApellido() %>, <%= cli.getNombre() %> (<%= cli.getNombreUsuario() %>)
+                                                        <%= HtmlEscapeUtil.escapeHtml(cli.getApellido()) %>, <%= HtmlEscapeUtil.escapeHtml(cli.getNombre()) %> (<%= HtmlEscapeUtil.escapeHtml(cli.getNombreUsuario()) %>)
                                                     </option>
                                             <%  }
                                                } %>
@@ -391,7 +396,7 @@
                                         <select class="form-select form-select-sm" name="codigoPlan" required>
                                             <option value="" disabled selected>Seleccioná el plan...</option>
                                             <% for (TipoPlan pm : listaPlanesMensualistas) { %>
-                                                <option value="<%= pm.getCodigo() %>"><%= pm.getNombre() %></option>
+                                                <option value="<%= pm.getCodigo() %>"><%= HtmlEscapeUtil.escapeHtml(pm.getNombre()) %></option>
                                             <% } %>
                                         </select>
                                     </div>
@@ -402,7 +407,7 @@
                                             <option value="" disabled selected>Seleccioná un box libre...</option>
                                             <% for (Lugar boxLibre : lugaresDisponiblesMensualista) { %>
                                                 <option value="<%= boxLibre.getCodigo() %>">
-                                                    Box #<%= boxLibre.getCodigo() %> - Piso <%= boxLibre.getNumeroPiso() %> (<%= boxLibre.getDescripcion() %>)
+                                                    Box #<%= boxLibre.getCodigo() %> - Piso <%= boxLibre.getNumeroPiso() %> (<%= HtmlEscapeUtil.escapeHtml(boxLibre.getDescripcion()) %>)
                                                 </option>
                                             <% } %>
                                         </select>
@@ -495,28 +500,28 @@
                                                 <% if (sMensualista != null) { %>
                                                     <div class="badge text-white mb-1" style="background-color:#7e22ce;">MENSUALISTA</div>
                                                     <div class="small fw-bold" style="font-size: 0.78rem;">
-                                                        <%= sMensualista.getUsuario().getApellido() %>, <%= sMensualista.getUsuario().getNombre() %>
+                                                        <%= HtmlEscapeUtil.escapeHtml(sMensualista.getUsuario().getApellido()) %>, <%= HtmlEscapeUtil.escapeHtml(sMensualista.getUsuario().getNombre()) %>
                                                     </div>
-                                                    <div class="text-muted" style="font-size: 0.7rem;"><%= sMensualista.getTipoPlan().getNombre() %></div>
+                                                    <div class="text-muted" style="font-size: 0.7rem;"><%= HtmlEscapeUtil.escapeHtml(sMensualista.getTipoPlan().getNombre()) %></div>
                                                 <% } else if (rOcupante != null) { %>
-                                                    <div class="badge bg-dark text-white fs-6 font-monospace"><%= rOcupante.getVehiculo().getPatente() %></div>
+                                                    <div class="badge bg-dark text-white fs-6 font-monospace"><%= HtmlEscapeUtil.escapeHtml(rOcupante.getVehiculo().getPatente()) %></div>
                                                     <div class="small mt-1" style="font-size: 0.72rem;">Hasta: <%= rOcupante.getFechaHastaTentativa().format(dtf) %></div>
                                                 <% } else { %>
                                                     <div class="small fw-semibold"><%= textoEstado %></div>
-                                                    <div class="text-muted" style="font-size: 0.72rem;"><%= l.getDescripcion() %></div>
+                                                    <div class="text-muted" style="font-size: 0.72rem;"><%= HtmlEscapeUtil.escapeHtml(l.getDescripcion()) %></div>
                                                 <% } %>
                                             </div>
 
                                             <div class="d-flex justify-content-between align-items-center mt-1 pt-1 border-top border-secondary border-opacity-25">
                                                 <small style="font-size: 0.7rem;">Piso <%= l.getNumeroPiso() %></small>
                                                 
-                                                <% if (rOcupante == null && sMensualista == null) { 
-                                                    String descEscapada = (l.getDescripcion() != null) ? l.getDescripcion().replace("'", "\\'") : "";
-                                                %>
+                                                <% if (rOcupante == null && sMensualista == null) { %>
                                                     <div class="d-flex align-items-center gap-2">
-                                                        <button type="button" class="btn btn-link text-primary p-0 m-0 small fw-semibold" 
+                                                        <button type="button" class="btn btn-link text-primary p-0 m-0 small fw-semibold btn-editar-lugar" 
                                                                 style="font-size: 0.72rem; text-decoration: none;"
-                                                                onclick="cargarEdicionLugar('<%= l.getCodigo() %>', '<%= l.getNumeroPiso() %>', '<%= descEscapada %>')"
+                                                                data-codigo="<%= l.getCodigo() %>"
+                                                                data-piso="<%= l.getNumeroPiso() %>"
+                                                                data-descripcion="<%= HtmlEscapeUtil.escapeHtml(l.getDescripcion()) %>"
                                                                 title="Editar o Reactivar este Box">
                                                             <i class="bi <%= esInactivo ? "bi-arrow-counterclockwise text-success" : "bi-pencil-square" %>"></i> 
                                                             <%= esInactivo ? "Reactivar" : "Editar" %>
@@ -524,6 +529,7 @@
 
                                                         <% if (!esInactivo) { %>
                                                             <form action="<%= request.getContextPath() %>/panel-encargado" method="POST" class="m-0 d-inline">
+                                                                <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
                                                                 <input type="hidden" name="accion" value="bajaLugar">
                                                                 <input type="hidden" name="codigoCochera" value="<%= cocheraActual.getCodigo() %>">
                                                                 <input type="hidden" name="codigoLugar" value="<%= l.getCodigo() %>">
@@ -582,15 +588,15 @@
                                     %>
                                         <tr>
                                             <td class="ps-3">
-                                                <span class="fw-bold font-monospace fs-6"><%= r.getVehiculo().getPatente() %></span>
-                                                <div class="small text-muted"><%= r.getUsuario().getApellido() %>, <%= r.getUsuario().getNombre() %></div>
+                                                <span class="fw-bold font-monospace fs-6"><%= HtmlEscapeUtil.escapeHtml(r.getVehiculo().getPatente()) %></span>
+                                                <div class="small text-muted"><%= HtmlEscapeUtil.escapeHtml(r.getUsuario().getApellido()) %>, <%= HtmlEscapeUtil.escapeHtml(r.getUsuario().getNombre()) %></div>
                                             </td>
                                             <td>
                                                 <span class="badge bg-light text-dark border">Box #<%= r.getLugar() != null ? r.getLugar().getCodigo() : "-" %></span>
                                             </td>
                                             <td class="small">
                                                 <div><strong>De:</strong> <%= r.getId().getFechaDesde().format(dtf) %></div>
-                                                <div><strong>A:</strong> <%= r.getFechaHastaTentativa().format(dtf) %> (<%= r.getTipoEstadia().getDescripcion() %>)</div>
+                                                <div><strong>A:</strong> <%= r.getFechaHastaTentativa().format(dtf) %> (<%= HtmlEscapeUtil.escapeHtml(r.getTipoEstadia().getDescripcion()) %>)</div>
                                             </td>
                                             <td>
                                                 <span class="badge <%= badgeEst %> rounded-pill"><%= r.getEstado().name() %></span>
@@ -599,9 +605,10 @@
                                                 <div class="d-flex justify-content-center gap-1 flex-wrap">
                                                     <% if (r.getEstado() == EstadoReserva.PENDIENTE || r.getEstado() == EstadoReserva.SALIDA_PARCIAL) { %>
                                                         <form action="<%= request.getContextPath() %>/panel-encargado" method="POST" class="m-0">
+                                                            <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
                                                             <input type="hidden" name="accion" value="registrarIngreso">
                                                             <input type="hidden" name="codigoCochera" value="<%= cocheraActual.getCodigo() %>">
-                                                            <input type="hidden" name="codigoQR" value="<%= cadenaQR %>">
+                                                            <input type="hidden" name="codigoQR" value="<%= HtmlEscapeUtil.escapeHtml(cadenaQR) %>">
                                                             <button type="submit" class="btn btn-success btn-sm fw-bold">
                                                                 <i class="bi bi-box-arrow-in-right me-1"></i>Dar Ingreso
                                                             </button>
@@ -610,9 +617,10 @@
 
                                                     <% if (r.getEstado() == EstadoReserva.EN_CURSO) { %>
                                                         <form action="<%= request.getContextPath() %>/panel-encargado" method="POST" class="m-0">
+                                                            <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
                                                             <input type="hidden" name="accion" value="procesarSalida">
                                                             <input type="hidden" name="codigoCochera" value="<%= cocheraActual.getCodigo() %>">
-                                                            <input type="hidden" name="codigoQR" value="<%= cadenaQR %>">
+                                                            <input type="hidden" name="codigoQR" value="<%= HtmlEscapeUtil.escapeHtml(cadenaQR) %>">
                                                             <input type="hidden" name="esDefinitiva" value="true">
                                                             <button type="submit" class="btn btn-danger btn-sm fw-bold" title="Registrar salida definitiva">
                                                                 <i class="bi bi-box-arrow-right me-1"></i>Salida Final
@@ -621,9 +629,10 @@
 
                                                         <% if (!r.getTipoEstadia().getDescripcion().equalsIgnoreCase("Por Hora")) { %>
                                                             <form action="<%= request.getContextPath() %>/panel-encargado" method="POST" class="m-0">
+                                                                <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
                                                                 <input type="hidden" name="accion" value="procesarSalida">
                                                                 <input type="hidden" name="codigoCochera" value="<%= cocheraActual.getCodigo() %>">
-                                                                <input type="hidden" name="codigoQR" value="<%= cadenaQR %>">
+                                                                <input type="hidden" name="codigoQR" value="<%= HtmlEscapeUtil.escapeHtml(cadenaQR) %>">
                                                                 <input type="hidden" name="esDefinitiva" value="false">
                                                                 <button type="submit" class="btn btn-outline-primary btn-sm" title="Salida temporal (retiene el box)">
                                                                     <i class="bi bi-arrow-left-right"></i> Parcial
@@ -652,6 +661,12 @@
         <% } %>
     </div>
 
+    <div id="flashPanelEncargado"
+         data-csrf="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>"
+         data-error="<%= HtmlEscapeUtil.escapeHtml(error) %>"
+         data-exito="<%= HtmlEscapeUtil.escapeHtml(exito) %>"
+         class="d-none"></div>
+
     <script>
 	    let intervaloPollingMP = null;
 	
@@ -678,7 +693,10 @@
 	
 	            const resp = await fetch('<%= request.getContextPath() %>/panel-encargado', {
 	                method: 'POST',
-	                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+	                headers: {
+	                    'Content-Type': 'application/x-www-form-urlencoded',
+	                    'X-CSRF-Token': document.getElementById('flashPanelEncargado').dataset.csrf
+	                },
 	                body: params.toString()
 	            });
 	
@@ -798,13 +816,19 @@
             document.getElementById('btnCancelarLugar').classList.add('d-none');
         }
 
-        <% if (error != null && !error.isEmpty()) { %>
-            Swal.fire({ icon: 'error', title: 'Atención en Barrera', text: `<%= error %>`, confirmButtonColor: '#d33' });
-        <% } %>
+        document.querySelectorAll('.btn-editar-lugar').forEach(btn => {
+            btn.addEventListener('click', () => {
+                cargarEdicionLugar(btn.dataset.codigo, btn.dataset.piso, btn.dataset.descripcion || '');
+            });
+        });
 
-        <% if (exito != null && !exito.isEmpty()) { %>
-            Swal.fire({ icon: 'success', title: 'Operación Exitosa', text: `<%= exito %>`, confirmButtonColor: '#198754' });
-        <% } %>
+        const flashPanel = document.getElementById('flashPanelEncargado');
+        if (flashPanel && flashPanel.dataset.error) {
+            Swal.fire({ icon: 'error', title: 'Atención en Barrera', text: flashPanel.dataset.error, confirmButtonColor: '#d33' });
+        }
+        if (flashPanel && flashPanel.dataset.exito) {
+            Swal.fire({ icon: 'success', title: 'Operación Exitosa', text: flashPanel.dataset.exito, confirmButtonColor: '#198754' });
+        }
     </script>
     
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>

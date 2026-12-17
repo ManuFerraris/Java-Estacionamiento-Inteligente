@@ -177,6 +177,7 @@
                                 </div>
                             <% } else { %>
                                 <form action="<%= request.getContextPath() %>/cupos-cochera-encargado" method="POST" id="formCupos">
+                                    <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
                                     <input type="hidden" name="codigoCochera" value="<%= cocheraActual.getCodigo() %>">
 
                                     <div class="table-responsive">

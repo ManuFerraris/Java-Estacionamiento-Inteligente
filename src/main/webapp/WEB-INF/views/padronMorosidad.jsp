@@ -4,6 +4,7 @@
 <%@ page import="estacionamiento.dto.PadronMorosidadDTO" %>
 <%@ page import="estacionamiento.domain.EstadoSuscripcion" %>
 <%@ page import="estacionamiento.domain.EstadoPago" %>
+<%@ page import="estacionamiento.util.HtmlEscapeUtil" %>
 <%
     @SuppressWarnings("unchecked")
     List<PadronMorosidadDTO> padron = (List<PadronMorosidadDTO>) request.getAttribute("padron");
@@ -64,7 +65,7 @@
         </div>
 
         <% if (error != null) { %>
-            <div class="alert alert-danger rounded-3 shadow-sm"><%= error %></div>
+            <div class="alert alert-danger rounded-3 shadow-sm"><%= HtmlEscapeUtil.escapeHtml(error) %></div>
         <% } %>
 
         <!-- Resumen KPI -->
@@ -173,9 +174,9 @@
                             <tr class="<%= item.esMoroso() ? "table-danger bg-opacity-10" : "" %>">
                                 <td class="ps-4">
                                     <div class="fw-bold text-dark">
-                                        #<%= item.getNumeroUsuario() %> · <%= item.getNombreCompleto() %>
+                                        #<%= item.getNumeroUsuario() %> · <%= HtmlEscapeUtil.escapeHtml(item.getNombreCompleto()) %>
                                     </div>
-                                    <div class="small text-muted"><%= item.getMailUsuario() %></div>
+                                    <div class="small text-muted"><%= HtmlEscapeUtil.escapeHtml(item.getMailUsuario()) %></div>
                                 </td>
                                 <td><span class="badge bg-light text-dark border">Plan #<%= item.getCodigoPlan() %></span></td>
                                 <td class="small">

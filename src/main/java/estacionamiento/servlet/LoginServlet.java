@@ -7,6 +7,7 @@ import estacionamiento.domain.Usuario;
 import estacionamiento.repository.mysql.UsuarioRepositoryMySQL;
 import estacionamiento.service.UsuarioService;
 import estacionamiento.util.AppLogger;
+import estacionamiento.util.CsrfTokenUtil;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -53,6 +54,7 @@ public class LoginServlet extends HttpServlet {
             }
             HttpSession session = request.getSession(true);
             session.setAttribute("usuarioLogueado", usuarioAutenticado);
+            CsrfTokenUtil.rotarToken(session);
             
             redirigirSegunRol(usuarioAutenticado, request, response);
             

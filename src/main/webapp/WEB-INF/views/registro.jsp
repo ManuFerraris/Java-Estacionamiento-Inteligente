@@ -1,4 +1,6 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8"%>
+<%@ page import="estacionamiento.util.HtmlEscapeUtil" %>
+<%@ page import="estacionamiento.util.CsrfTokenUtil" %>
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -238,11 +240,12 @@
                     %>
                         <div class="alert alert-danger d-flex align-items-center py-2 px-3 rounded-3 mb-4" role="alert">
                             <i class="bi bi-exclamation-triangle-fill me-2 flex-shrink-0"></i>
-                            <div><%= error %></div>
+                            <div><%= HtmlEscapeUtil.escapeHtml(error) %></div>
                         </div>
                     <% } %>
 
                     <form action="<%= request.getContextPath() %>/registro" method="POST" id="formRegistro">
+                        <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
 
                         <!-- SECCIÓN 1: Datos Personales -->
                         <div class="section-label mb-2">Datos personales</div>

@@ -17,8 +17,8 @@
         
         <div class="d-flex justify-content-between align-items-center mb-4">
             <div>
-                <h2 class="text-dark fw-bold"><i class="bi bi-cash-stack text-success me-2"></i>Recaudación y Flujo de Caja</h2>
-                <p class="text-muted">Auditoría de ingresos monetarios del sistema.</p>
+                <h2 class="text-dark fw-bold"><i class="bi bi-cash-stack text-success me-2"></i>RecaudaciÃ³n y Flujo de Caja</h2>
+                <p class="text-muted">AuditorÃ­a de ingresos monetarios del sistema.</p>
             </div>
             <a href="<%= request.getContextPath() %>/reportes-oficina" class="btn btn-outline-secondary">
                 <i class="bi bi-arrow-left me-1"></i>Volver al Panel
@@ -33,13 +33,13 @@
                     <div class="col-md-3">
                         <label for="fechaDesde" class="form-label fw-bold text-muted">Fecha Desde</label>
                         <input type="date" class="form-control" id="fechaDesde" name="fechaDesde" 
-                               value="<%= request.getAttribute("filtroDesde") != null ? request.getAttribute("filtroDesde") : "" %>">
+                               value="<%= HtmlEscapeUtil.escapeHtml(request.getAttribute("filtroDesde")) %>">
                     </div>
                     
                     <div class="col-md-3">
                         <label for="fechaHasta" class="form-label fw-bold text-muted">Fecha Hasta</label>
                         <input type="date" class="form-control" id="fechaHasta" name="fechaHasta" 
-                               value="<%= request.getAttribute("filtroHasta") != null ? request.getAttribute("filtroHasta") : "" %>">
+                               value="<%= HtmlEscapeUtil.escapeHtml(request.getAttribute("filtroHasta")) %>">
                     </div>
                     
                     <div class="col-md-4">
@@ -63,7 +63,7 @@
 
         <% String error = (String) request.getAttribute("error");
            if (error != null) { %>
-            <div class="alert alert-danger"><i class="bi bi-exclamation-triangle-fill me-2"></i><%= error %></div>
+            <div class="alert alert-danger"><i class="bi bi-exclamation-triangle-fill me-2"></i><%= HtmlEscapeUtil.escapeHtml(error) %></div>
         <% } %>
 
         <!-- Tabla de Resultados -->
@@ -95,9 +95,9 @@
                         %>
                                 <tr>
                                     <td class="ps-4 text-muted"><%= fila.getFechaOperacion() != null ? fila.getFechaOperacion().format(formatter) : "-" %></td>
-                                    <td><span class="badge bg-secondary"><%= fila.getOrigenIngreso() %></span></td>
-                                    <td><%= fila.getConcepto() %></td>
-                                    <td><span class="badge <%= colorBadge %>"><%= fila.getEstadoPago() %></span></td>
+                                    <td><span class="badge bg-secondary"><%= HtmlEscapeUtil.escapeHtml(fila.getOrigenIngreso()) %></span></td>
+                                    <td><%= HtmlEscapeUtil.escapeHtml(fila.getConcepto()) %></td>
+                                    <td><span class="badge <%= colorBadge %>"><%= HtmlEscapeUtil.escapeHtml(fila.getEstadoPago()) %></span></td>
                                     <td class="text-end pe-4 fw-bold text-dark">$<%= fila.getMonto() %></td>
                                 </tr>
                         <%  }
