@@ -41,12 +41,32 @@ export default function Navbar() {
               </NavLink>
             </li>
             {estaAutenticado && (
-              <li className="nav-item">
-                <NavLink className="nav-link" to="/panel">
-                  <i className="bi bi-grid-1x2-fill me-1" />
-                  Mi Panel
-                </NavLink>
-              </li>
+              <>
+                <li className="nav-item">
+                  <NavLink className="nav-link" to="/panel">
+                    <i className="bi bi-grid-1x2-fill me-1" />
+                    Mi Panel
+                  </NavLink>
+                </li>
+                <li className="nav-item">
+                  <NavLink className="nav-link" to="/reservas">
+                    <i className="bi bi-calendar2-check-fill me-1" />
+                    Mis Reservas
+                  </NavLink>
+                </li>
+                <li className="nav-item">
+                  <NavLink className="nav-link" to="/vehiculos">
+                    <i className="bi bi-car-front-fill me-1" />
+                    Mis Vehículos
+                  </NavLink>
+                </li>
+                <li className="nav-item">
+                  <NavLink className="nav-link" to="/mi-plan">
+                    <i className="bi bi-award-fill me-1" />
+                    Mi Plan
+                  </NavLink>
+                </li>
+              </>
             )}
           </ul>
 

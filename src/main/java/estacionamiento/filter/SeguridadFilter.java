@@ -256,8 +256,22 @@ public class SeguridadFilter implements Filter {
         }
     }
 
-    private void manejarApiV1Stateless(HttpServletRequest req, HttpServletResponse res, FilterChain chain, String path)
+    private String normalizarPathApiV1(String path) {
+        if (path == null) {
+            return "";
+        }
+        int semicolon = path.indexOf(';');
+        String limpio = (semicolon >= 0) ? path.substring(0, semicolon) : path;
+        limpio = limpio.replaceAll("/{2,}", "/");
+        while (limpio.length() > 1 && limpio.endsWith("/")) {
+            limpio = limpio.substring(0, limpio.length() - 1);
+        }
+        return limpio;
+    }
+
+    private void manejarApiV1Stateless(HttpServletRequest req, HttpServletResponse res, FilterChain chain, String pathBruto)
             throws IOException, ServletException {
+        String path = normalizarPathApiV1(pathBruto);
         aplicarHeadersSeguridad(req, res, path, true);
 
         String method = req.getMethod();
@@ -270,7 +284,7 @@ public class SeguridadFilter implements Filter {
         // Rutas públicas explícitas de la API REST v1
         boolean esPublicaApiV1 =
                 ("POST".equalsIgnoreCase(method) && ("/api/v1/auth/login".equals(path) || "/api/v1/auth/registro".equals(path)))
-                || ("GET".equalsIgnoreCase(method) && ("/api/v1/cocheras".equals(path) || "/api/v1/cocheras/".equals(path)));
+                || ("GET".equalsIgnoreCase(method) && "/api/v1/cocheras".equals(path));
 
         if (esPublicaApiV1) {
             chain.doFilter(req, res);
@@ -308,11 +322,12 @@ public class SeguridadFilter implements Filter {
         }
 
         boolean esRutaClienteApiV1 =
-                "/api/v1/vehiculos".equals(path)
-                || path.startsWith("/api/v1/vehiculos/")
-                || "/api/v1/reservas".equals(path)
-                || "/api/v1/reservas/cancelar".equals(path)
-                || "/api/v1/suscripciones/mi-plan".equals(path);
+                ("/api/v1/vehiculos".equals(path) && ("GET".equalsIgnoreCase(method) || "POST".equalsIgnoreCase(method)))
+                || (path.startsWith("/api/v1/vehiculos/") && "DELETE".equalsIgnoreCase(method))
+                || ("/api/v1/reservas".equals(path) && ("GET".equalsIgnoreCase(method) || "POST".equalsIgnoreCase(method)))
+                || ("/api/v1/reservas/cancelar".equals(path) && "POST".equalsIgnoreCase(method))
+                || ("/api/v1/reservas/pagar-pendiente".equals(path) && "POST".equalsIgnoreCase(method))
+                || ("/api/v1/suscripciones/mi-plan".equals(path) && "GET".equalsIgnoreCase(method));
 
         if (esRutaClienteApiV1) {
             if (claims.getRol() == RolesUsuario.CLIENTE) {

@@ -5,6 +5,9 @@ import { AuthProvider } from './context/AuthContext';
 import CocherasPage from './pages/CocherasPage';
 import DashboardClientePage from './pages/DashboardClientePage';
 import LoginPage from './pages/LoginPage';
+import MiPlanPage from './pages/MiPlanPage';
+import MisReservasPage from './pages/MisReservasPage';
+import MisVehiculosPage from './pages/MisVehiculosPage';
 import RegistroPage from './pages/RegistroPage';
 
 export default function App() {
@@ -23,6 +26,30 @@ export default function App() {
               element={
                 <ProtectedRoute>
                   <DashboardClientePage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/reservas"
+              element={
+                <ProtectedRoute>
+                  <MisReservasPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/vehiculos"
+              element={
+                <ProtectedRoute>
+                  <MisVehiculosPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/mi-plan"
+              element={
+                <ProtectedRoute>
+                  <MiPlanPage />
                 </ProtectedRoute>
               }
             />

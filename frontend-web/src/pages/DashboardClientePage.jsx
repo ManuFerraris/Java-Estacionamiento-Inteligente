@@ -34,66 +34,69 @@ export default function DashboardClientePage() {
 
       <div className="row g-4">
         <div className="col-md-4">
-          <div className="card card-modern h-100">
-            <div className="card-body p-4 d-flex flex-column">
-              <div className="feature-icon-circle bg-primary bg-opacity-10 text-primary mb-3">
-                <i className="bi bi-calendar2-check-fill" />
-              </div>
-              <h5 className="fw-bold">Mis Reservas</h5>
-              <p className="text-muted small mb-3">
-                Creá nuevas reservas, accedé a tus Pases QR firmados digitalmente y gestioná
-                cancelaciones o pagos en Mercado Pago.
-              </p>
-              <div className="mt-auto">
-                <span className="badge bg-light text-secondary border">
-                  <i className="bi bi-hourglass-split me-1" />
-                  Próximo en Iteración 2 · <code>/api/v1/reservas</code>
-                </span>
+          <Link to="/reservas" className="text-decoration-none text-reset">
+            <div className="card card-modern card-modern-hover h-100">
+              <div className="card-body p-4 d-flex flex-column">
+                <div className="feature-icon-circle bg-primary bg-opacity-10 text-primary mb-3">
+                  <i className="bi bi-calendar2-check-fill" />
+                </div>
+                <h5 className="fw-bold">Mis Reservas</h5>
+                <p className="text-muted small mb-3">
+                  Creá nuevas reservas, accedé a tus Pases QR firmados digitalmente y gestioná
+                  cancelaciones o pagos en Mercado Pago.
+                </p>
+                <div className="mt-auto">
+                  <span className="btn btn-primary btn-sm fw-semibold">
+                    Gestionar Reservas <i className="bi bi-arrow-right ms-1" />
+                  </span>
+                </div>
               </div>
             </div>
-          </div>
+          </Link>
         </div>
 
         <div className="col-md-4">
-          <div className="card card-modern h-100">
-            <div className="card-body p-4 d-flex flex-column">
-              <div className="feature-icon-circle bg-success bg-opacity-10 text-success mb-3">
-                <i className="bi bi-car-front-fill" />
-              </div>
-              <h5 className="fw-bold">Mis Vehículos</h5>
-              <p className="text-muted small mb-3">
-                Administrá las patentes registradas en tu cuenta para agilizar tus ingresos y
-                reservas eventuales.
-              </p>
-              <div className="mt-auto">
-                <span className="badge bg-light text-secondary border">
-                  <i className="bi bi-hourglass-split me-1" />
-                  Próximo en Iteración 2 · <code>/api/v1/vehiculos</code>
-                </span>
+          <Link to="/vehiculos" className="text-decoration-none text-reset">
+            <div className="card card-modern card-modern-hover h-100">
+              <div className="card-body p-4 d-flex flex-column">
+                <div className="feature-icon-circle bg-success bg-opacity-10 text-success mb-3">
+                  <i className="bi bi-car-front-fill" />
+                </div>
+                <h5 className="fw-bold">Mis Vehículos</h5>
+                <p className="text-muted small mb-3">
+                  Administrá las patentes registradas en tu cuenta para agilizar tus ingresos y
+                  reservas eventuales.
+                </p>
+                <div className="mt-auto">
+                  <span className="btn btn-success btn-sm fw-semibold">
+                    Administrar Flota <i className="bi bi-arrow-right ms-1" />
+                  </span>
+                </div>
               </div>
             </div>
-          </div>
+          </Link>
         </div>
 
         <div className="col-md-4">
-          <div className="card card-modern h-100">
-            <div className="card-body p-4 d-flex flex-column">
-              <div className="feature-icon-circle bg-warning bg-opacity-25 text-warning mb-3">
-                <i className="bi bi-award-fill" />
-              </div>
-              <h5 className="fw-bold">Mi Plan y Suscripción</h5>
-              <p className="text-muted small mb-3">
-                Consultá tu plan vigente, beneficios de descuento/anticipación y tu Pase QR
-                Mensualista si poseés box fijo asignado.
-              </p>
-              <div className="mt-auto">
-                <span className="badge bg-light text-secondary border">
-                  <i className="bi bi-hourglass-split me-1" />
-                  Próximo en Iteración 2 · <code>/api/v1/suscripciones/mi-plan</code>
-                </span>
+          <Link to="/mi-plan" className="text-decoration-none text-reset">
+            <div className="card card-modern card-modern-hover h-100">
+              <div className="card-body p-4 d-flex flex-column">
+                <div className="feature-icon-circle bg-warning bg-opacity-25 text-warning mb-3">
+                  <i className="bi bi-award-fill" />
+                </div>
+                <h5 className="fw-bold">Mi Plan y Suscripción</h5>
+                <p className="text-muted small mb-3">
+                  Consultá tu plan vigente, beneficios de descuento/anticipación y tu Pase QR
+                  Mensualista si poseés box fijo asignado.
+                </p>
+                <div className="mt-auto">
+                  <span className="btn btn-warning btn-sm fw-bold text-dark">
+                    Ver Mi Plan <i className="bi bi-arrow-right ms-1" />
+                  </span>
+                </div>
               </div>
             </div>
-          </div>
+          </Link>
         </div>
       </div>
 

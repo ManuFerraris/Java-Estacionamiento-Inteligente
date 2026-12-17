@@ -70,4 +70,10 @@ public final class ApiRequests {
         public Integer getIdTipoEstadia() { return idTipoEstadia; }
         public LocalDateTime getFechaDesde() { return fechaDesde; }
     }
+
+    public static class PagarPendienteRequest {
+        private Integer idPago;
+
+        public Integer getIdPago() { return idPago; }
+    }
 }
