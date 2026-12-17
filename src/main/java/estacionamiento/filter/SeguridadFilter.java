@@ -5,6 +5,8 @@ import java.io.IOException;
 import estacionamiento.domain.RolesUsuario;
 import estacionamiento.domain.Usuario;
 import estacionamiento.util.CsrfTokenUtil;
+import estacionamiento.util.JsonResponseUtil;
+import estacionamiento.util.JwtUtil;
 
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
@@ -103,6 +105,12 @@ public class SeguridadFilter implements Filter {
         if ("/api/webhook-mp".equals(path)) {
             aplicarHeadersSeguridad(req, res, path, false);
             chain.doFilter(request, response);
+            return;
+        }
+
+        // API REST v1 stateless: sin cookie JSESSIONID ni token CSRF; autenticación vía JWT Bearer
+        if (path.startsWith("/api/v1/")) {
+            manejarApiV1Stateless(req, res, chain, path);
             return;
         }
 
@@ -246,5 +254,76 @@ public class SeguridadFilter implements Filter {
         } else {
             res.sendError(HttpServletResponse.SC_FORBIDDEN, "Acceso denegado.");
         }
+    }
+
+    private void manejarApiV1Stateless(HttpServletRequest req, HttpServletResponse res, FilterChain chain, String path)
+            throws IOException, ServletException {
+        aplicarHeadersSeguridad(req, res, path, true);
+
+        String method = req.getMethod();
+        // Preflight CORS delegado a ApiCorsFilter
+        if ("OPTIONS".equalsIgnoreCase(method)) {
+            chain.doFilter(req, res);
+            return;
+        }
+
+        // Rutas públicas explícitas de la API REST v1
+        boolean esPublicaApiV1 =
+                ("POST".equalsIgnoreCase(method) && ("/api/v1/auth/login".equals(path) || "/api/v1/auth/registro".equals(path)))
+                || ("GET".equalsIgnoreCase(method) && ("/api/v1/cocheras".equals(path) || "/api/v1/cocheras/".equals(path)));
+
+        if (esPublicaApiV1) {
+            chain.doFilter(req, res);
+            return;
+        }
+
+        // Rutas privadas: exigir Authorization: Bearer <jwt>
+        String token = JwtUtil.extraerBearerToken(req);
+        if (token == null) {
+            JsonResponseUtil.enviarError(res, HttpServletResponse.SC_UNAUTHORIZED,
+                "Autenticación requerida. Enviá el header Authorization: Bearer <token>.");
+            return;
+        }
+
+        JwtUtil.JwtClaims claims;
+        try {
+            claims = JwtUtil.validarToken(token);
+        } catch (SecurityException e) {
+            JsonResponseUtil.enviarError(res, HttpServletResponse.SC_UNAUTHORIZED, e.getMessage());
+            return;
+        } catch (Exception e) {
+            JsonResponseUtil.enviarError(res, HttpServletResponse.SC_UNAUTHORIZED, "Token de autenticación inválido.");
+            return;
+        }
+
+        // Inyectamos identidad confiable desde el JWT (anti-IDOR)
+        req.setAttribute(JwtUtil.ATTR_USER_ID, claims.getUserId());
+        req.setAttribute(JwtUtil.ATTR_USERNAME, claims.getUsername());
+        req.setAttribute(JwtUtil.ATTR_ROL, claims.getRol());
+
+        // Whitelist fail-closed de rutas privadas v1 y control de rol
+        if ("/api/v1/auth/me".equals(path) && "GET".equalsIgnoreCase(method)) {
+            chain.doFilter(req, res);
+            return;
+        }
+
+        boolean esRutaClienteApiV1 =
+                "/api/v1/vehiculos".equals(path)
+                || path.startsWith("/api/v1/vehiculos/")
+                || "/api/v1/reservas".equals(path)
+                || "/api/v1/reservas/cancelar".equals(path)
+                || "/api/v1/suscripciones/mi-plan".equals(path);
+
+        if (esRutaClienteApiV1) {
+            if (claims.getRol() == RolesUsuario.CLIENTE) {
+                chain.doFilter(req, res);
+            } else {
+                JsonResponseUtil.enviarError(res, HttpServletResponse.SC_FORBIDDEN,
+                    "Este endpoint está reservado para cuentas con rol CLIENTE.");
+            }
+            return;
+        }
+
+        JsonResponseUtil.enviarError(res, HttpServletResponse.SC_FORBIDDEN, "Acceso denegado.");
     }
 }
