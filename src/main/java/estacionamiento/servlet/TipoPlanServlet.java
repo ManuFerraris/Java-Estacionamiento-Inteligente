@@ -74,6 +74,7 @@ public class TipoPlanServlet extends HttpServlet {
                     planEditado.setPorcentajeDescuento(parseEnteroOpcional(request.getParameter("porcentajeDescuento"), 0));
                     planEditado.setDiasAnticipacionMax(parseEnteroOpcional(request.getParameter("diasAnticipacionMax"), 7));
                     planEditado.setReembolsoCancelacion24h(request.getParameter("reembolsoCancelacion24h") != null);
+                    planEditado.setIncluyeBoxMensual(request.getParameter("incluyeBoxMensual") != null);
                     
                     tipoPlanService.actualizarTipoPlan(codigoEditar, planEditado);
                     request.getSession().setAttribute("exito", "Plan actualizado correctamente.");
@@ -87,6 +88,7 @@ public class TipoPlanServlet extends HttpServlet {
                     nuevoPlan.setPorcentajeDescuento(parseEnteroOpcional(request.getParameter("porcentajeDescuento"), 0));
                     nuevoPlan.setDiasAnticipacionMax(parseEnteroOpcional(request.getParameter("diasAnticipacionMax"), 7));
                     nuevoPlan.setReembolsoCancelacion24h(request.getParameter("reembolsoCancelacion24h") != null);
+                    nuevoPlan.setIncluyeBoxMensual(request.getParameter("incluyeBoxMensual") != null);
                     
                     tipoPlanService.registrarTipoPlan(nuevoPlan);
                     request.getSession().setAttribute("exito", "El plan fue registrado correctamente.");

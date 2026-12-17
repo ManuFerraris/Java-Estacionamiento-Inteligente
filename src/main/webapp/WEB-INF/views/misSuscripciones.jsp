@@ -9,6 +9,7 @@
 <%@ page import="estacionamiento.domain.TipoPlan" %>
 <%@ page import="estacionamiento.domain.TipoPago" %>
 <%@ page import="estacionamiento.domain.Beneficio" %>
+<%@ page import="estacionamiento.domain.Vehiculo" %>
 
 <!DOCTYPE html>
 <html lang="es">
@@ -20,6 +21,7 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
 
     <style>
         .hover-card {
@@ -85,6 +87,29 @@
                             <span class="badge bg-success bg-opacity-10 text-success border border-success px-3 py-2 rounded-pill">
                                 Activa
                             </span>
+
+                            <% if (activa.getCocheraFija() != null && activa.getLugarFijo() != null) { %>
+                                <div class="mt-3 p-3 rounded-3 text-start border" style="background-color:#f3e8ff; border-color:#c084fc !important;">
+                                    <div class="small fw-bold" style="color:#6b21a8;">
+                                        <i class="bi bi-p-square-fill me-1"></i>Box Mensual Garantizado
+                                    </div>
+                                    <div class="fw-bold text-dark mt-1">
+                                        <%= activa.getCocheraFija().getNombre() %>
+                                    </div>
+                                    <div class="small text-muted mb-2">
+                                        Box #<%= activa.getLugarFijo().getCodigo() %> · Piso <%= activa.getLugarFijo().getNumeroPiso() %>
+                                        (<%= activa.getLugarFijo().getDescripcion() %>)
+                                    </div>
+                                    <button type="button"
+                                            class="btn btn-sm w-100 fw-bold text-white"
+                                            style="background-color:#7e22ce;"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#modalQrMensualista"
+                                            onclick="generarQrMensualista()">
+                                        <i class="bi bi-qr-code me-1"></i>Ver Pase QR Mensualista
+                                    </button>
+                                </div>
+                            <% } %>
 
                             <% if (activa.getTipoPlanSiguiente() != null) { %>
                                 <div class="alert alert-info text-start small mt-3 mb-0 rounded-3 border-0 shadow-sm">
@@ -197,6 +222,8 @@
                                     (List<TipoPlan>) request.getAttribute("listaPlanes");
                                 Map<Integer, BigDecimal> preciosPorPlan =
                                     (Map<Integer, BigDecimal>) request.getAttribute("preciosVigentesPorPlan");
+                                List<Vehiculo> misVehiculos =
+                                    (List<Vehiculo>) request.getAttribute("misVehiculos");
                                 BigDecimal precioActualPlan = (activa != null && preciosPorPlan != null)
                                     ? preciosPorPlan.get(activa.getTipoPlan().getCodigo())
                                     : null;
@@ -235,6 +262,12 @@
                                                 <h5 class="fw-bold text-primary mb-1">
                                                     <%= plan.getNombre() %>
                                                 </h5>
+
+                                                <% if (plan.isIncluyeBoxMensual()) { %>
+                                                    <span class="badge rounded-pill mb-2 text-white" style="background-color:#7e22ce;">
+                                                        <i class="bi bi-p-square-fill me-1"></i>Box Fijo Mensual Garantizado
+                                                    </span>
+                                                <% } %>
 
                                                 <% if (precioPlan != null) { %>
                                                     <div class="fs-5 fw-bold text-dark mb-1">
@@ -287,6 +320,15 @@
                                             <% if (esPlanActual) { %>
                                                 <button type="button" class="btn btn-success w-100 fw-bold mt-auto" disabled>
                                                     <i class="bi bi-check-circle-fill me-2"></i>Plan Actual
+                                                </button>
+                                            <% } else if (plan.isIncluyeBoxMensual()) { %>
+                                                <div class="alert small text-start rounded-3 mb-2 mt-auto border"
+                                                     style="background-color:#f3e8ff; border-color:#c084fc !important; color:#581c87;">
+                                                    <i class="bi bi-building-check me-1 fw-bold"></i>
+                                                    <strong>Alta presencial:</strong> acercate a la cochera para probar el espacio y que el encargado te asigne tu box fijo.
+                                                </div>
+                                                <button type="button" class="btn btn-outline-secondary w-100 fw-bold" disabled>
+                                                    <i class="bi bi-person-badge me-2"></i>Gestión Presencial en Cochera
                                                 </button>
                                             <% } else if (esDowngradeProgramado) { %>
                                                 <button type="button" class="btn btn-outline-info w-100 fw-bold mt-auto" disabled>
@@ -370,7 +412,67 @@
         </div>
     </div>
 
+    <% if (activa != null && activa.getCocheraFija() != null && activa.getLugarFijo() != null) { %>
+        <!-- Modal Pase QR Mensualista -->
+        <div class="modal fade" id="modalQrMensualista" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content border-0 rounded-4 shadow">
+                    <div class="modal-header text-white rounded-top-4" style="background-color:#7e22ce;">
+                        <h5 class="modal-title fw-bold">
+                            <i class="bi bi-qr-code-scan me-2"></i>Pase QR Mensualista
+                        </h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+                    <div class="modal-body p-4 text-center">
+                        <p class="small text-muted mb-2">
+                            Presentá este pase en el tótem de barrera o en cabina para ingreso y egreso libre en
+                            <strong><%= activa.getCocheraFija().getNombre() %></strong> (Box #<%= activa.getLugarFijo().getCodigo() %>).
+                        </p>
+
+                        <% if (misVehiculos != null && !misVehiculos.isEmpty()) { %>
+                            <div class="mb-3 text-start">
+                                <label for="selectPatenteQrMensual" class="form-label small fw-bold text-secondary">Vehículo registrado:</label>
+                                <select id="selectPatenteQrMensual" class="form-select form-select-sm" onchange="generarQrMensualista()">
+                                    <% for (Vehiculo v : misVehiculos) { %>
+                                        <option value="<%= v.getPatente() %>"><%= v.getPatente() %><%= (v.getDescripcion() != null && !v.getDescripcion().isEmpty()) ? " - " + v.getDescripcion() : "" %></option>
+                                    <% } %>
+                                </select>
+                            </div>
+                            <div class="p-3 bg-light rounded-4 d-inline-block border mb-2">
+                                <canvas id="canvasQrMensualista"></canvas>
+                            </div>
+                            <div class="small font-monospace text-muted mt-1" id="textoCadenaQrMensualista"></div>
+                        <% } else { %>
+                            <div class="alert alert-warning small mb-0">
+                                Registrá al menos un vehículo en <strong>Mis Vehículos</strong> para emitir tu Pase QR Mensualista.
+                            </div>
+                        <% } %>
+                    </div>
+                </div>
+            </div>
+        </div>
+    <% } %>
+
     <script>
+        function generarQrMensualista() {
+            const selectPatente = document.getElementById('selectPatenteQrMensual');
+            const canvas = document.getElementById('canvasQrMensualista');
+            if (!selectPatente || !canvas) return;
+
+            const patente = selectPatente.value;
+            const idUsuario = '<%= (activa != null && activa.getId() != null) ? activa.getId().getNumero() : "" %>';
+            const codigoPlan = '<%= (activa != null && activa.getId() != null) ? activa.getId().getCodigo() : "" %>';
+            const cadenaQr = 'SUSC|' + idUsuario + '|' + codigoPlan + '|' + patente;
+
+            new QRious({
+                element: canvas,
+                value: cadenaQr,
+                size: 220,
+                level: 'M'
+            });
+            const textoEl = document.getElementById('textoCadenaQrMensualista');
+            if (textoEl) textoEl.textContent = cadenaQr;
+        }
 
         <% if (error != null) { %>
 

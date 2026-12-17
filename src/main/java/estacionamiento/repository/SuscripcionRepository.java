@@ -15,6 +15,9 @@ public interface SuscripcionRepository {
     void actualizar(Suscripcion suscripcion);
     void eliminar(int codigoTP, int numeroUsuario, LocalDateTime fechaDesde);
     Suscripcion buscarActivaPorUsuario(int numeroUsuario);
+    Suscripcion buscarUltimaPorUsuario(int numeroUsuario);
     List<Suscripcion> obtenerPorEstado(EstadoSuscripcion estado);
+    boolean estaLugarAsignadoAMensualistaActivo(int codigoLugar);
+    List<Suscripcion> obtenerMensualistasActivosPorCochera(int codigoCochera);
     List<PadronMorosidadDTO> filtrarPadronMorosidad(EstadoSuscripcion estadoSub, EstadoPago estadoPago, boolean soloSinPagos);
 }

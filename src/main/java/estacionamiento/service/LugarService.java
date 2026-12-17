@@ -5,22 +5,29 @@ import java.util.List;
 
 import estacionamiento.domain.Cochera;
 import estacionamiento.domain.Lugar;
+import estacionamiento.repository.CocheraRepository;
 import estacionamiento.repository.CocheraTipoEstadiaRepository;
+import estacionamiento.repository.LugarRepository;
+import estacionamiento.repository.SuscripcionRepository;
 import estacionamiento.repository.mysql.CocheraRepositoryMySQL;
 import estacionamiento.repository.mysql.CocheraTipoEstadiaRepositoryMySQL;
 import estacionamiento.repository.mysql.LugarRepositoryMySQL;
+import estacionamiento.repository.mysql.SuscripcionRepositoryMySQL;
 
 public class LugarService {
 
-    private final LugarRepositoryMySQL lugarRepository;
-    private final CocheraRepositoryMySQL cocheraRepository;
+    private final LugarRepository lugarRepository;
+    private final LugarRepositoryMySQL lugarRepositoryMySQL;
+    private final CocheraRepository cocheraRepository;
     private final CocheraTipoEstadiaRepository cocheraTipoEstadiaRepository;
+    private final SuscripcionRepository suscripcionRepository;
 
     public LugarService(LugarRepositoryMySQL lugarRepository) {
         this(
             lugarRepository,
             new CocheraRepositoryMySQL(),
-            new CocheraTipoEstadiaRepositoryMySQL()
+            new CocheraTipoEstadiaRepositoryMySQL(),
+            new SuscripcionRepositoryMySQL()
         );
     }
 
@@ -28,9 +35,26 @@ public class LugarService {
             LugarRepositoryMySQL lugarRepository,
             CocheraRepositoryMySQL cocheraRepository,
             CocheraTipoEstadiaRepository cocheraTipoEstadiaRepository) {
+        this(
+            lugarRepository,
+            cocheraRepository,
+            cocheraTipoEstadiaRepository,
+            new SuscripcionRepositoryMySQL()
+        );
+    }
+
+    public LugarService(
+            LugarRepository lugarRepository,
+            CocheraRepository cocheraRepository,
+            CocheraTipoEstadiaRepository cocheraTipoEstadiaRepository,
+            SuscripcionRepository suscripcionRepository) {
         this.lugarRepository = lugarRepository;
+        this.lugarRepositoryMySQL = (lugarRepository instanceof LugarRepositoryMySQL)
+                ? (LugarRepositoryMySQL) lugarRepository
+                : null;
         this.cocheraRepository = cocheraRepository;
         this.cocheraTipoEstadiaRepository = cocheraTipoEstadiaRepository;
+        this.suscripcionRepository = suscripcionRepository;
     }
 
     // Validar los datos del lugar
@@ -131,6 +155,11 @@ public class LugarService {
         Integer cocheraOrigen = (lugarExistente.getCochera() != null) ? lugarExistente.getCochera().getCodigo() : null;
         Integer cocheraDestino = (lugarActualizado.getCochera() != null) ? lugarActualizado.getCochera().getCodigo() : null;
         if (cocheraOrigen != null && !cocheraOrigen.equals(cocheraDestino)) {
+            if (suscripcionRepository != null && suscripcionRepository.estaLugarAsignadoAMensualistaActivo(codigo)) {
+                throw new IllegalArgumentException(
+                    "No se puede mover el lugar a otra cochera porque está asignado como box fijo a un mensualista activo."
+                );
+            }
             validarCapacidadCuposTrasPerderLugar(cocheraOrigen);
         }
 
@@ -160,6 +189,12 @@ public class LugarService {
             );
         }
 
+        if (suscripcionRepository != null && suscripcionRepository.estaLugarAsignadoAMensualistaActivo(codigo)) {
+            throw new IllegalArgumentException(
+                "No se puede dar de baja el lugar porque está asignado como box fijo a un mensualista activo."
+            );
+        }
+
         if (lugar.getCochera() != null && lugar.getCochera().getCodigo() != null) {
             validarCapacidadCuposTrasPerderLugar(lugar.getCochera().getCodigo());
         }
@@ -169,14 +204,22 @@ public class LugarService {
 
     private void validarCapacidadCuposTrasPerderLugar(Integer codigoCochera) {
         long lugaresActivosActuales = lugarRepository.contarLugaresActivosPorCochera(codigoCochera);
-        long lugaresActivosRestantes = Math.max(0L, lugaresActivosActuales - 1);
-        int sumaCuposConfigurados = cocheraTipoEstadiaRepository.sumarCuposPorCochera(codigoCochera);
+        long lugaresDisponiblesEventualesActuales = lugarRepository.contarLugaresActivosDisponiblesParaEventuales(codigoCochera);
+        long mensualistasActivos = Math.max(0L, lugaresActivosActuales - lugaresDisponiblesEventualesActuales);
 
-        if (sumaCuposConfigurados > lugaresActivosRestantes) {
+        Cochera cochera = (cocheraRepository != null) ? cocheraRepository.buscarPorClave(codigoCochera) : null;
+        int cupoMensualistasConfigurado = (cochera != null) ? cochera.getCupoMensualistas() : 0;
+        long cupoReservadoMensual = Math.max(cupoMensualistasConfigurado, mensualistasActivos);
+
+        long lugaresActivosRestantes = Math.max(0L, lugaresActivosActuales - 1);
+        int sumaCuposEventuales = cocheraTipoEstadiaRepository.sumarCuposPorCochera(codigoCochera);
+
+        if (sumaCuposEventuales + cupoReservadoMensual > lugaresActivosRestantes) {
             throw new IllegalArgumentException(
-                "No se puede dar de baja o mover el lugar porque la cochera tiene " + sumaCuposConfigurados +
-                " cupo(s) configurado(s) y quedarían solo " + lugaresActivosRestantes +
-                " lugar(es) físico(s) activo(s). Reduzca primero los cupos de la cochera."
+                "No se puede dar de baja o mover el lugar porque la cochera tiene " + sumaCuposEventuales +
+                " cupo(s) eventual(es) y " + cupoReservadoMensual + " cupo(s) de mensualistas (" +
+                (sumaCuposEventuales + cupoReservadoMensual) + " en total), y quedarían solo " +
+                lugaresActivosRestantes + " lugar(es) físico(s) activo(s). Reduzca primero los cupos de la cochera."
             );
         }
     }
@@ -194,7 +237,10 @@ public class LugarService {
 
         validarDatos(lugar);
 
-        lugarRepository.reactivar(codigo);
+        if (lugarRepositoryMySQL == null) {
+            throw new IllegalArgumentException("Se requiere LugarRepositoryMySQL para reactivar un lugar.");
+        }
+        lugarRepositoryMySQL.reactivar(codigo);
     }
 
     // CONSULTA POR COCHERA

@@ -21,9 +21,15 @@
     Cochera cocheraActual = (Cochera) request.getAttribute("cocheraActual");
     List<CupoCocheraDTO> listaCupos = (List<CupoCocheraDTO>) request.getAttribute("listaCupos");
     Long lugaresActivosObj = (Long) request.getAttribute("lugaresActivos");
+    Long lugaresDisponiblesCuposObj = (Long) request.getAttribute("lugaresDisponiblesCupos");
+    Long lugaresMensualistasObj = (Long) request.getAttribute("lugaresMensualistas");
+    Integer cupoMensualistasObj = (Integer) request.getAttribute("cupoMensualistas");
     Integer totalAsignadoObj = (Integer) request.getAttribute("totalAsignado");
 
     long lugaresActivos = (lugaresActivosObj != null) ? lugaresActivosObj : 0L;
+    long lugaresDisponiblesCupos = (lugaresDisponiblesCuposObj != null) ? lugaresDisponiblesCuposObj : lugaresActivos;
+    long lugaresMensualistas = (lugaresMensualistasObj != null) ? lugaresMensualistasObj : Math.max(0L, lugaresActivos - lugaresDisponiblesCupos);
+    int cupoMensualistas = (cupoMensualistasObj != null) ? cupoMensualistasObj : (int) lugaresMensualistas;
     int totalAsignado = (totalAsignadoObj != null) ? totalAsignadoObj : 0;
 
     String error = (String) request.getAttribute("error");
@@ -51,7 +57,7 @@
                     <i class="bi bi-sliders me-2 text-primary"></i>Configuración de Cupos por Cochera
                 </h2>
                 <p class="text-muted small mb-0">
-                    Definí cuántos lugares de la cochera se habilitan para cada tipo de estadía. La suma no puede superar los lugares físicos activos.
+                    Definí cuántos lugares de la cochera se destinan a cada modalidad eventual y cuántos al cupo de mensualistas. La suma (<code>cuposEventuales + cupoMensualistas</code>) no puede superar los lugares físicos activos.
                 </p>
             </div>
             <div class="mt-2 mt-md-0">
@@ -121,13 +127,26 @@
                             </div>
 
                             <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
-                                <span class="text-muted fw-semibold">Cupos asignados</span>
-                                <span class="badge bg-success fs-6 px-3 py-2" id="badgeTotalAsignado"><%= totalAsignado %></span>
+                                <div>
+                                    <span class="text-muted fw-semibold d-block">Cupo mensualistas</span>
+                                    <small class="text-muted">Boxes asignados hoy: <strong><%= lugaresMensualistas %></strong></small>
+                                </div>
+                                <span class="badge fs-6 px-3 py-2 text-white" style="background-color:#7e22ce;" id="badgeCupoMensualistas"><%= cupoMensualistas %></span>
+                            </div>
+
+                            <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+                                <span class="text-muted fw-semibold">Cupos eventuales</span>
+                                <span class="badge bg-info text-dark fs-6 px-3 py-2" id="badgeTotalEventuales"><%= totalAsignado %></span>
+                            </div>
+
+                            <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+                                <span class="text-muted fw-semibold">Total asignado</span>
+                                <span class="badge bg-success fs-6 px-3 py-2" id="badgeTotalAsignado"><%= totalAsignado + cupoMensualistas %></span>
                             </div>
 
                             <div class="d-flex justify-content-between align-items-center mb-3">
-                                <span class="text-muted fw-semibold">Disponible para asignar</span>
-                                <span class="badge bg-secondary fs-6 px-3 py-2" id="badgeRestante"><%= Math.max(0L, lugaresActivos - totalAsignado) %></span>
+                                <span class="text-muted fw-semibold">Sin asignar</span>
+                                <span class="badge bg-secondary fs-6 px-3 py-2" id="badgeRestante"><%= Math.max(0L, lugaresActivos - (totalAsignado + cupoMensualistas)) %></span>
                             </div>
 
                             <div class="progress mb-3" style="height: 12px;">
@@ -194,6 +213,32 @@
                                                         </td>
                                                     </tr>
                                                 <% } %>
+                                                    <tr style="background-color:#f3e8ff;">
+                                                        <td class="fw-bold" style="color:#6b21a8;"><i class="bi bi-star-fill"></i></td>
+                                                        <td class="fw-bold" style="color:#581c87;">
+                                                            Mensualistas (Box Fijo Garantizado)
+                                                            <div class="small fw-normal text-muted">
+                                                                Boxes actualmente asignados: <strong><%= lugaresMensualistas %></strong> (mínimo permitido)
+                                                            </div>
+                                                        </td>
+                                                        <td>
+                                                            <span id="badgeEstadoMensualistas" class="badge <%= cupoMensualistas > 0 ? "text-white" : "bg-secondary" %>"
+                                                                  style="<%= cupoMensualistas > 0 ? "background-color:#7e22ce;" : "" %>">
+                                                                <%= cupoMensualistas > 0 ? "Habilitado (" + lugaresMensualistas + " usados)" : "Deshabilitado" %>
+                                                            </span>
+                                                        </td>
+                                                        <td>
+                                                            <input type="number"
+                                                                   id="inputCupoMensualistas"
+                                                                   class="form-control fw-bold border-2"
+                                                                   style="border-color:#7e22ce;"
+                                                                   name="cupoMensualistas"
+                                                                   min="<%= lugaresMensualistas %>"
+                                                                   max="<%= lugaresActivos %>"
+                                                                   value="<%= cupoMensualistas %>"
+                                                                   required>
+                                                        </td>
+                                                    </tr>
                                             </tbody>
                                         </table>
                                     </div>
@@ -217,7 +262,12 @@
 
     <script>
         const lugaresActivos = <%= lugaresActivos %>;
+        const boxesMensualistasAsignados = <%= lugaresMensualistas %>;
         const inputsCupo = document.querySelectorAll('.input-cupo');
+        const inputCupoMensualistas = document.getElementById('inputCupoMensualistas');
+        const badgeCupoMensual = document.getElementById('badgeCupoMensualistas');
+        const badgeTotalEventuales = document.getElementById('badgeTotalEventuales');
+        const badgeEstadoMensual = document.getElementById('badgeEstadoMensualistas');
         const badgeTotal = document.getElementById('badgeTotalAsignado');
         const badgeRestante = document.getElementById('badgeRestante');
         const barra = document.getElementById('barraCapacidad');
@@ -227,7 +277,7 @@
         function recalcularCapacidad() {
             if (!badgeTotal) return;
 
-            let suma = 0;
+            let sumaEventuales = 0;
             let hayNegativo = false;
 
             inputsCupo.forEach(input => {
@@ -238,7 +288,7 @@
                 if (isNaN(val) || val < 0) {
                     hayNegativo = true;
                 } else {
-                    suma += val;
+                    sumaEventuales += val;
                 }
 
                 if (badgeEstado) {
@@ -252,19 +302,45 @@
                 }
             });
 
-            badgeTotal.textContent = suma;
-            const restante = lugaresActivos - suma;
+            const cupoMensual = inputCupoMensualistas ? parseInt(inputCupoMensualistas.value, 10) : 0;
+            const cupoMensualValido = !isNaN(cupoMensual) && cupoMensual >= 0;
+            const cupoMensualSeguro = cupoMensualValido ? cupoMensual : 0;
+            const mensualBajoMinimo = !cupoMensualValido || cupoMensual < boxesMensualistasAsignados;
+
+            if (badgeCupoMensual) badgeCupoMensual.textContent = cupoMensualSeguro;
+            if (badgeTotalEventuales) badgeTotalEventuales.textContent = sumaEventuales;
+            if (badgeEstadoMensual) {
+                if (cupoMensualSeguro > 0) {
+                    badgeEstadoMensual.className = 'badge text-white';
+                    badgeEstadoMensual.style.backgroundColor = '#7e22ce';
+                    badgeEstadoMensual.textContent = 'Habilitado (' + boxesMensualistasAsignados + ' usados)';
+                } else {
+                    badgeEstadoMensual.className = 'badge bg-secondary';
+                    badgeEstadoMensual.style.backgroundColor = '';
+                    badgeEstadoMensual.textContent = 'Deshabilitado';
+                }
+            }
+
+            const sumaTotal = sumaEventuales + cupoMensualSeguro;
+            badgeTotal.textContent = sumaTotal;
+            const restante = lugaresActivos - sumaTotal;
             badgeRestante.textContent = restante;
 
-            const porcentaje = lugaresActivos > 0 ? Math.min(100, Math.round((suma / lugaresActivos) * 100)) : (suma > 0 ? 100 : 0);
+            const porcentaje = lugaresActivos > 0 ? Math.min(100, Math.round((sumaTotal / lugaresActivos) * 100)) : (sumaTotal > 0 ? 100 : 0);
             barra.style.width = porcentaje + '%';
 
-            if (hayNegativo || suma > lugaresActivos) {
+            if (mensualBajoMinimo) {
+                badgeTotal.className = 'badge bg-danger fs-6 px-3 py-2';
+                barra.className = 'progress-bar bg-danger';
+                alerta.className = 'alert alert-danger py-2 px-3 small mb-0 border-0 fw-semibold';
+                alerta.innerHTML = '<i class="bi bi-exclamation-octagon-fill me-1"></i>El cupo de mensualistas no puede ser menor a los boxes ya asignados (' + boxesMensualistasAsignados + ').';
+                if (btnGuardar) btnGuardar.disabled = true;
+            } else if (hayNegativo || sumaTotal > lugaresActivos) {
                 badgeTotal.className = 'badge bg-danger fs-6 px-3 py-2';
                 badgeRestante.className = 'badge bg-danger fs-6 px-3 py-2';
                 barra.className = 'progress-bar bg-danger';
                 alerta.className = 'alert alert-danger py-2 px-3 small mb-0 border-0 fw-semibold';
-                alerta.innerHTML = '<i class="bi bi-exclamation-octagon-fill me-1"></i>La suma de cupos (' + suma + ') supera los lugares físicos activos (' + lugaresActivos + ').';
+                alerta.innerHTML = '<i class="bi bi-exclamation-octagon-fill me-1"></i>La suma de cupos eventuales (' + sumaEventuales + ') + mensualistas (' + cupoMensualSeguro + ') = ' + sumaTotal + ' supera los lugares físicos activos (' + lugaresActivos + ').';
                 if (btnGuardar) btnGuardar.disabled = true;
             } else {
                 badgeTotal.className = 'badge bg-success fs-6 px-3 py-2';
@@ -277,6 +353,7 @@
         }
 
         inputsCupo.forEach(input => input.addEventListener('input', recalcularCapacidad));
+        if (inputCupoMensualistas) inputCupoMensualistas.addEventListener('input', recalcularCapacidad);
         recalcularCapacidad();
 
         const msgError = document.getElementById('mensajeError').dataset.mensaje;

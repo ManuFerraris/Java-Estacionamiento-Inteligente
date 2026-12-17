@@ -118,12 +118,18 @@ public class CuposCocheraServlet extends HttpServlet {
 
             List<CupoCocheraDTO> cupos = cocheraService.obtenerConfiguracionCupos(cocheraActual.getCodigo());
             long lugaresActivos = cocheraService.obtenerLugaresActivosPorCochera(cocheraActual.getCodigo());
+            long lugaresDisponiblesCupos = cocheraService.obtenerLugaresDisponiblesParaCupos(cocheraActual.getCodigo());
+            long lugaresMensualistas = Math.max(0L, lugaresActivos - lugaresDisponiblesCupos);
+            int cupoMensualistas = cocheraActual.getCupoMensualistas();
             int totalAsignado = cupos.stream().mapToInt(CupoCocheraDTO::getCupo).sum();
 
             request.setAttribute("cocherasAutorizadas", cocherasAutorizadas);
             request.setAttribute("cocheraActual", cocheraActual);
             request.setAttribute("listaCupos", cupos);
             request.setAttribute("lugaresActivos", lugaresActivos);
+            request.setAttribute("lugaresDisponiblesCupos", lugaresDisponiblesCupos);
+            request.setAttribute("lugaresMensualistas", lugaresMensualistas);
+            request.setAttribute("cupoMensualistas", cupoMensualistas);
             request.setAttribute("totalAsignado", totalAsignado);
 
             request.getRequestDispatcher("/WEB-INF/views/cuposCochera.jsp").forward(request, response);
@@ -182,8 +188,13 @@ public class CuposCocheraServlet extends HttpServlet {
                 mapaCupos.put(idTipo, cupo);
             }
 
-            cocheraService.configurarCuposPorCochera(codigoCochera, mapaCupos);
-            session.setAttribute("exito", "Los cupos por tipo de estadía se actualizaron correctamente.");
+            String cupoMensualistasParam = request.getParameter("cupoMensualistas");
+            int cupoMensualistas = (cupoMensualistasParam != null && !cupoMensualistasParam.trim().isEmpty())
+                    ? Integer.parseInt(cupoMensualistasParam.trim())
+                    : 0;
+
+            cocheraService.configurarCuposPorCochera(codigoCochera, mapaCupos, cupoMensualistas);
+            session.setAttribute("exito", "Los cupos por tipo de estadía y el cupo de mensualistas se actualizaron correctamente.");
 
         } catch (NumberFormatException e) {
             session.setAttribute("error", "Todos los cupos ingresados deben ser números enteros válidos.");

@@ -370,11 +370,16 @@ public class NotificacionService {
                 ? "$" + comprobanteVencido.getMonto()
                 : "pendiente";
 
+        String notaBox = (suscripcion.getTipoPlan() != null && suscripcion.getTipoPlan().isIncluyeBoxMensual())
+                ? "Además, el box mensual fijo que tenías asignado fue liberado automáticamente.\n\n"
+                : "";
+
         String asunto = "Suscripción Suspendida por Mora - Plan " + nombrePlan + " (MR Estacionamiento)";
         String cuerpo = "Hola " + usuario.getNombre() + ",\n\n"
                 + "Te informamos que tu suscripción al plan " + nombrePlan
                 + " pasó a estado VENCIDA al haberse superado el período de gracia de 5 días corridos sin registrar el pago del comprobante ("
                 + montoStr + ").\n\n"
+                + notaBox
                 + "Mientras la suscripción permanezca vencida, los beneficios asociados al plan estarán suspendidos. "
                 + "Para regularizar tu situación, comunicate con la oficina municipal o gestioná una nueva suscripción.\n\n"
                 + "Saludos,\n"

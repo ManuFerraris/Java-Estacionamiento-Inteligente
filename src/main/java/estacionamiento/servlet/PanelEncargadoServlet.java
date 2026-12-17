@@ -13,10 +13,14 @@ import estacionamiento.domain.Lugar;
 import estacionamiento.domain.Pago;
 import estacionamiento.domain.Reserva;
 import estacionamiento.domain.RolesUsuario;
+import estacionamiento.domain.Suscripcion;
 import estacionamiento.domain.TipoPago;
+import estacionamiento.domain.TipoPlan;
 import estacionamiento.domain.Usuario;
 import estacionamiento.domain.claves.ReservaId;
+import estacionamiento.dto.AccesoMensualistaDTO;
 import estacionamiento.dto.CupoCocheraDTO;
+import estacionamiento.dto.ResultadoCambioPlanDTO;
 import estacionamiento.dto.SalidaDTO;
 import estacionamiento.repository.mysql.AsignacionCocheraRepositoryMySQL;
 import estacionamiento.repository.mysql.CocheraRepositoryMySQL;
@@ -49,6 +53,9 @@ public class PanelEncargadoServlet extends HttpServlet {
     private CocheraService cocheraService;
     private LugarService lugarService;
     private ReservaService reservaService;
+    private SuscripcionService suscripcionService;
+    private UsuarioService usuarioService;
+    private TipoPlanService tipoPlanService;
     private CocheraRepositoryMySQL cocheraRepo;
 
     @Override
@@ -72,13 +79,15 @@ public class PanelEncargadoServlet extends HttpServlet {
         PagoSuscripcionRepositoryMySQL pagoSuscRepo = new PagoSuscripcionRepositoryMySQL();
         
         NotificacionService notifService = new NotificacionService();
-        SuscripcionService suscripcionService = new SuscripcionService(
+        this.suscripcionService = new SuscripcionService(
             suscripcionRepo, usuarioRepo, tipoPlanRepo, precioHistRepo, pagoSuscRepo
         ); 
 
         this.asignacionService = new AsignacionCocheraService(asignacionRepo, usuarioRepo, this.cocheraRepo);
         this.cocheraService = new CocheraService(this.cocheraRepo, cocheraTipoEstadiaRepo, lugarRepo, tipoEstadiaRepo);
-        this.lugarService = new LugarService(lugarRepo, this.cocheraRepo, cocheraTipoEstadiaRepo);
+        this.lugarService = new LugarService(lugarRepo, this.cocheraRepo, cocheraTipoEstadiaRepo, suscripcionRepo);
+        this.usuarioService = new UsuarioService(usuarioRepo);
+        this.tipoPlanService = new TipoPlanService(tipoPlanRepo);
         this.reservaService = new ReservaService(
             reservaRepo,
             lugarRepo,
@@ -86,11 +95,38 @@ public class PanelEncargadoServlet extends HttpServlet {
             usuarioRepo,
             tipoEstadiaRepo,
             precioRepo,
-            suscripcionService,
+            this.suscripcionService,
             pagoRepo,
             notifService,
             cocheraTipoEstadiaRepo
         );
+    }
+
+    private List<Cochera> obtenerCocherasAutorizadas(Usuario usuario) {
+        if (usuario == null) {
+            return List.of();
+        }
+        if (usuario.getRol() == RolesUsuario.ADMIN) {
+            return cocheraService.obtenerTodasActivas();
+        }
+        if (usuario.getRol() == RolesUsuario.ENCARGADO) {
+            return asignacionService.obtenerCocherasDeEncargado(usuario.getNumero()).stream()
+                    .filter(c -> c.getFechaBaja() == null)
+                    .toList();
+        }
+        return List.of();
+    }
+
+    private Cochera buscarCocheraEnLista(List<Cochera> cocheras, Integer idCochera) {
+        if (idCochera == null || cocheras == null) {
+            return null;
+        }
+        for (Cochera c : cocheras) {
+            if (c.getCodigo() != null && c.getCodigo().equals(idCochera)) {
+                return c;
+            }
+        }
+        return null;
     }
 
     @Override
@@ -120,7 +156,7 @@ public class PanelEncargadoServlet extends HttpServlet {
         }
 
         try {
-            List<Cochera> misCocheras = asignacionService.obtenerCocherasDeEncargado(usuario.getNumero());
+            List<Cochera> misCocheras = obtenerCocherasAutorizadas(usuario);
             if (misCocheras.isEmpty()) {
                 request.setAttribute("sinAsignacion", true);
                 request.getRequestDispatcher("/WEB-INF/views/panelEncargado.jsp").forward(request, response);
@@ -131,18 +167,29 @@ public class PanelEncargadoServlet extends HttpServlet {
             Cochera cocheraActual = misCocheras.get(0);
             if (idCocheraParam != null && !idCocheraParam.isEmpty()) {
                 int idSel = Integer.parseInt(idCocheraParam);
-                for (Cochera c : misCocheras) {
-                    if (c.getCodigo().equals(idSel)) {
-                        cocheraActual = c;
-                        break;
-                    }
+                Cochera autorizada = buscarCocheraEnLista(misCocheras, idSel);
+                if (autorizada == null) {
+                    response.sendError(HttpServletResponse.SC_FORBIDDEN, "No tienes autorización para operar esta cochera.");
+                    return;
                 }
+                cocheraActual = autorizada;
             }
 
             List<Lugar> lugaresCochera = lugarService.obtenerLugaresPorCochera(cocheraActual.getCodigo());
             List<Reserva> reservasActivas = reservaService.obtenerActivasPorCochera(cocheraActual.getCodigo());
             List<CupoCocheraDTO> cuposCochera = cocheraService.obtenerConfiguracionCupos(cocheraActual.getCodigo());
             long lugaresActivosCochera = cocheraService.obtenerLugaresActivosPorCochera(cocheraActual.getCodigo());
+            long lugaresDisponiblesCupos = cocheraService.obtenerLugaresDisponiblesParaCupos(cocheraActual.getCodigo());
+            List<Suscripcion> mensualistasCochera = suscripcionService.obtenerMensualistasActivosPorCochera(cocheraActual.getCodigo());
+
+            Map<Integer, Suscripcion> mapaMensualistasPorLugar = new HashMap<>();
+            if (mensualistasCochera != null) {
+                for (Suscripcion s : mensualistasCochera) {
+                    if (s.getLugarFijo() != null && s.getLugarFijo().getCodigo() != null) {
+                        mapaMensualistasPorLugar.put(s.getLugarFijo().getCodigo(), s);
+                    }
+                }
+            }
 
             // 3. Armamos un Mapa (idLugar -> Reserva que está ocupando físicamente el lugar ahora)
             // Un lugar está físicamente ocupado (ROJO) si la reserva está EN_CURSO o SALIDA_PARCIAL
@@ -154,13 +201,34 @@ public class PanelEncargadoServlet extends HttpServlet {
                 }
             }
 
+            List<Usuario> listaClientesActivos = usuarioService.obtenerTodos().stream()
+                    .filter(u -> u.getFechaBaja() == null && u.getRol() == RolesUsuario.CLIENTE)
+                    .toList();
+
+            List<TipoPlan> listaPlanesMensualistas = tipoPlanService.obtenerTodosLosTiposDePlan().stream()
+                    .filter(p -> p.getFechaBaja() == null && p.isIncluyeBoxMensual())
+                    .toList();
+
+            List<Lugar> lugaresDisponiblesMensualista = lugaresCochera.stream()
+                    .filter(l -> l.getFechaBaja() == null
+                            && !"Inactivo".equalsIgnoreCase(l.getDescripcion())
+                            && !mapaMensualistasPorLugar.containsKey(l.getCodigo())
+                            && !mapaOcupacionFisica.containsKey(l.getCodigo()))
+                    .toList();
+
             request.setAttribute("cocheraActual", cocheraActual);
             request.setAttribute("misCocheras", misCocheras);
             request.setAttribute("lugaresCochera", lugaresCochera);
             request.setAttribute("reservasActivas", reservasActivas);
             request.setAttribute("mapaOcupacionFisica", mapaOcupacionFisica);
+            request.setAttribute("mapaMensualistasPorLugar", mapaMensualistasPorLugar);
+            request.setAttribute("mensualistasCochera", mensualistasCochera);
             request.setAttribute("cuposCochera", cuposCochera);
             request.setAttribute("lugaresActivosCochera", lugaresActivosCochera);
+            request.setAttribute("lugaresDisponiblesCupos", lugaresDisponiblesCupos);
+            request.setAttribute("listaClientesActivos", listaClientesActivos);
+            request.setAttribute("listaPlanesMensualistas", listaPlanesMensualistas);
+            request.setAttribute("lugaresDisponiblesMensualista", lugaresDisponiblesMensualista);
 
             request.getRequestDispatcher("/WEB-INF/views/panelEncargado.jsp").forward(request, response);
 
@@ -173,28 +241,87 @@ public class PanelEncargadoServlet extends HttpServlet {
 
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
+        HttpSession session = request.getSession(false);
+        Usuario usuario = (session != null) ? (Usuario) session.getAttribute("usuarioLogueado") : null;
+        if (usuario == null || (usuario.getRol() != RolesUsuario.ENCARGADO && usuario.getRol() != RolesUsuario.ADMIN)) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN, "No tienes permisos operativos sobre la cochera.");
+            return;
+        }
+
         String accion = request.getParameter("accion");
         String idCocheraActual = request.getParameter("codigoCochera");
         String sufijoRedirect = (idCocheraActual != null && !idCocheraActual.isEmpty()) ? "?idCochera=" + idCocheraActual : "";
         
         try {
-            if ("registrarIngreso".equals(accion)) {
-                ReservaId idReserva = construirReservaIdDesdeRequest(request);
-                reservaService.registrarIngreso(idReserva);
-                request.getSession().setAttribute("exito", "¡Ingreso registrado! Barrera abierta para la patente " + idReserva.getPatenteVehiculo());
+            // Validación anti-IDOR: si se envía codigoCochera, debe pertenecer a las cocheras autorizadas del usuario
+            if (idCocheraActual != null && !idCocheraActual.trim().isEmpty()) {
+                int idCocheraSol = Integer.parseInt(idCocheraActual.trim());
+                List<Cochera> cocherasAutorizadas = obtenerCocherasAutorizadas(usuario);
+                if (buscarCocheraEnLista(cocherasAutorizadas, idCocheraSol) == null) {
+                    response.sendError(HttpServletResponse.SC_FORBIDDEN, "No tienes autorización para operar sobre esta cochera.");
+                    return;
+                }
+            }
+
+            if ("asignarMensualista".equals(accion)) {
+                int numeroUsuario = Integer.parseInt(request.getParameter("numeroUsuario"));
+                int codigoPlan = Integer.parseInt(request.getParameter("codigoPlan"));
+                int codigoCochera = Integer.parseInt(idCocheraActual.trim());
+                String codigoLugarParam = request.getParameter("codigoLugar");
+                if (codigoLugarParam == null || codigoLugarParam.trim().isEmpty()) {
+                    throw new IllegalArgumentException("Debés seleccionar un box físico específico para asignar al mensualista.");
+                }
+                int codigoLugar = Integer.parseInt(codigoLugarParam.trim());
+
+                ResultadoCambioPlanDTO resultado = suscripcionService.cambiarOContratarPlanPorOperador(
+                    numeroUsuario, codigoPlan, codigoCochera, codigoLugar, usuario.getRol()
+                );
+                request.getSession().setAttribute("exito", resultado.getMensaje());
+
+            } else if ("accesoMensualista".equals(accion)) {
+                String entrada = request.getParameter("codigoQRoPatente");
+                String operacion = request.getParameter("operacion");
+                Integer codigoCochera = (idCocheraActual != null && !idCocheraActual.trim().isEmpty())
+                        ? Integer.parseInt(idCocheraActual.trim())
+                        : null;
+                AccesoMensualistaDTO acceso = suscripcionService.validarAccesoBarreraMensualista(entrada, operacion, codigoCochera);
+                request.getSession().setAttribute("exito", acceso.getMensaje());
+
+            } else if ("registrarIngreso".equals(accion)) {
+                String codigoQR = request.getParameter("codigoQR");
+                if (esEntradaMensualista(codigoQR)) {
+                    Integer codigoCochera = (idCocheraActual != null && !idCocheraActual.trim().isEmpty())
+                            ? Integer.parseInt(idCocheraActual.trim())
+                            : null;
+                    AccesoMensualistaDTO acceso = suscripcionService.validarAccesoBarreraMensualista(codigoQR, "INGRESO", codigoCochera);
+                    request.getSession().setAttribute("exito", acceso.getMensaje());
+                } else {
+                    ReservaId idReserva = construirReservaIdDesdeRequest(request);
+                    reservaService.registrarIngreso(idReserva);
+                    request.getSession().setAttribute("exito", "¡Ingreso registrado! Barrera abierta para la patente " + idReserva.getPatenteVehiculo());
+                }
                 
             } else if ("procesarSalida".equals(accion)) {
-                ReservaId idReserva = construirReservaIdDesdeRequest(request);
-                boolean esDefinitiva = Boolean.parseBoolean(request.getParameter("esDefinitiva"));
-                
-                SalidaDTO resultado = reservaService.procesarIntentoSalida(idReserva, esDefinitiva);
-                
-                if (resultado.isBarreraAbierta()) {
-                    request.getSession().setAttribute("exito", resultado.getMensaje());
+                String codigoQR = request.getParameter("codigoQR");
+                if (esEntradaMensualista(codigoQR)) {
+                    Integer codigoCochera = (idCocheraActual != null && !idCocheraActual.trim().isEmpty())
+                            ? Integer.parseInt(idCocheraActual.trim())
+                            : null;
+                    AccesoMensualistaDTO acceso = suscripcionService.validarAccesoBarreraMensualista(codigoQR, "SALIDA", codigoCochera);
+                    request.getSession().setAttribute("exito", acceso.getMensaje());
                 } else {
-                    request.getSession().setAttribute("error", resultado.getMensaje() + " Monto a cobrar: $" + resultado.getMontoDeuda());
-                    request.getSession().setAttribute("reservaPendientePago", idReserva);
-                    request.getSession().setAttribute("montoPendientePago", resultado.getMontoDeuda());
+                    ReservaId idReserva = construirReservaIdDesdeRequest(request);
+                    boolean esDefinitiva = Boolean.parseBoolean(request.getParameter("esDefinitiva"));
+                    
+                    SalidaDTO resultado = reservaService.procesarIntentoSalida(idReserva, esDefinitiva);
+                    
+                    if (resultado.isBarreraAbierta()) {
+                        request.getSession().setAttribute("exito", resultado.getMensaje());
+                    } else {
+                        request.getSession().setAttribute("error", resultado.getMensaje() + " Monto a cobrar: $" + resultado.getMontoDeuda());
+                        request.getSession().setAttribute("reservaPendientePago", idReserva);
+                        request.getSession().setAttribute("montoPendientePago", resultado.getMontoDeuda());
+                    }
                 }
                 
             } else if ("cobrarEfectivo".equals(accion)) {
@@ -303,6 +430,14 @@ public class PanelEncargadoServlet extends HttpServlet {
             request.getSession().setAttribute("error", "Error en la operación de cochera: " + e.getMessage());
             response.sendRedirect(request.getContextPath() + "/panel-encargado" + sufijoRedirect);
         }
+    }
+
+    private boolean esEntradaMensualista(String codigoQR) {
+        if (codigoQR == null || codigoQR.trim().isEmpty()) {
+            return false;
+        }
+        String limpio = codigoQR.trim();
+        return limpio.toUpperCase().startsWith("SUSC|") || !limpio.contains("|");
     }
 
     /**

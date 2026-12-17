@@ -58,6 +58,9 @@ public class TipoPlanRepositoryMemoria implements TipoPlanRepository{
         	if (tpNuevosDatos.getReembolsoCancelacion24h() != null) {
         	    tpExistente.setReembolsoCancelacion24h(tpNuevosDatos.getReembolsoCancelacion24h());
         	}
+        	if (tpNuevosDatos.getIncluyeBoxMensual() != null) {
+        	    tpExistente.setIncluyeBoxMensual(tpNuevosDatos.getIncluyeBoxMensual());
+        	}
             System.out.println("Tipo de plan actualizado con exito, codigo: " + codigo + " "
             		+ tpNuevosDatos.getNombre() + " "
             		+ tpNuevosDatos.getDetalle() + " "

@@ -10,6 +10,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 import estacionamiento.dto.ResultadoBatchSuscripcionesDTO;
+import estacionamiento.repository.mysql.CocheraRepositoryMySQL;
 import estacionamiento.repository.mysql.CocheraTipoEstadiaRepositoryMySQL;
 import estacionamiento.repository.mysql.LugarRepositoryMySQL;
 import estacionamiento.repository.mysql.PagoRepositoryMySQL;
@@ -78,7 +79,8 @@ public class ProgramadorTareasListener implements ServletContextListener {
         NotificacionService notifService = new NotificacionService();
         this.suscripcionService = new SuscripcionService(
             suscripcionRepo, usuarioRepo, tipoPlanRepo, precioHistRepo, pagoSuscRepo,
-            notifService, Clock.system(ZONA_ARGENTINA)
+            notifService, Clock.system(ZONA_ARGENTINA),
+            new CocheraRepositoryMySQL(), lugarRepo, vehiculoRepo
         ); 
 
         this.reservaService = new ReservaService(

@@ -2,16 +2,31 @@ package estacionamiento.repository.memoria;
 
 import estacionamiento.domain.Lugar;
 import estacionamiento.repository.LugarRepository;
+import estacionamiento.repository.SuscripcionRepository;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 public class LugarRepositoryMemoria implements LugarRepository {
     private List<Lugar> baseDeDatosMemoria;
+    private SuscripcionRepository suscripcionRepository;
 
     public LugarRepositoryMemoria() {
+        this(null);
+    }
+
+    public LugarRepositoryMemoria(SuscripcionRepository suscripcionRepository) {
         this.baseDeDatosMemoria = new ArrayList<>();
+        this.suscripcionRepository = suscripcionRepository;
+    }
+
+    private boolean estaAsignadoAMensualista(Lugar lugar) {
+        return suscripcionRepository != null
+                && lugar != null
+                && lugar.getCodigo() != null
+                && suscripcionRepository.estaLugarAsignadoAMensualistaActivo(lugar.getCodigo());
     }
 
     @Override
@@ -78,20 +93,30 @@ public class LugarRepositoryMemoria implements LugarRepository {
 
 	@Override
 	public Lugar obtenerPrimerLugarLibre(int idCochera, LocalDateTime fechaDesde, LocalDateTime fechaHasta) {
-		// TODO Auto-generated method stub
-		return null;
+		return this.baseDeDatosMemoria.stream()
+				.filter(l -> l.getCochera() != null
+						&& l.getCochera().getCodigo() != null
+						&& l.getCochera().getCodigo().equals(idCochera)
+						&& l.getFechaBaja() == null
+						&& l.getCochera().getFechaBaja() == null
+						&& !estaAsignadoAMensualista(l))
+				.sorted(Comparator.comparingInt(Lugar::getNumeroPiso).thenComparingInt(Lugar::getCodigo))
+				.findFirst()
+				.orElse(null);
 	}
 
 	@Override
 	public Long contarLugaresLibres(int idCochera, LocalDateTime fechaDesde, LocalDateTime fechaHasta) {
-		// TODO Auto-generated method stub
-		return null;
+		return contarLugaresActivosDisponiblesParaEventuales(idCochera);
 	}
 
 	@Override
 	public List<Lugar> obtenerPorCochera(int codigoCochera) {
-		// TODO Auto-generated method stub
-		return null;
+		return this.baseDeDatosMemoria.stream()
+				.filter(l -> l.getCochera() != null
+						&& l.getCochera().getCodigo() != null
+						&& l.getCochera().getCodigo().equals(codigoCochera))
+				.toList();
 	}
 	@Override
 	public boolean tieneReservasActivasPorLugar(Integer codigoLugar) {
@@ -107,5 +132,31 @@ public class LugarRepositoryMemoria implements LugarRepository {
 	                && l.getFechaBaja() == null
 	                && l.getCochera().getFechaBaja() == null)
 	        .count();
+	}
+
+	@Override
+	public long contarLugaresActivosDisponiblesParaEventuales(int codigoCochera) {
+	    return this.baseDeDatosMemoria.stream()
+	        .filter(l -> l.getCochera() != null
+	                && l.getCochera().getCodigo() != null
+	                && l.getCochera().getCodigo().equals(codigoCochera)
+	                && l.getFechaBaja() == null
+	                && l.getCochera().getFechaBaja() == null
+	                && !estaAsignadoAMensualista(l))
+	        .count();
+	}
+
+	@Override
+	public Lugar obtenerPrimerLugarDisponibleParaMensualista(int codigoCochera) {
+	    return this.baseDeDatosMemoria.stream()
+	        .filter(l -> l.getCochera() != null
+	                && l.getCochera().getCodigo() != null
+	                && l.getCochera().getCodigo().equals(codigoCochera)
+	                && l.getFechaBaja() == null
+	                && l.getCochera().getFechaBaja() == null
+	                && !estaAsignadoAMensualista(l))
+	        .sorted(Comparator.comparingInt(Lugar::getNumeroPiso).thenComparingInt(Lugar::getCodigo))
+	        .findFirst()
+	        .orElse(null);
 	}
 }

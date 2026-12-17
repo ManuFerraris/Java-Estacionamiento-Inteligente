@@ -84,6 +84,9 @@ public class TipoPlanRepositoryMySQL implements TipoPlanRepository{
                 if (tpNuevosDatos.getReembolsoCancelacion24h() != null) {
                     tpExistente.setReembolsoCancelacion24h(tpNuevosDatos.getReembolsoCancelacion24h());
                 }
+                if (tpNuevosDatos.getIncluyeBoxMensual() != null) {
+                    tpExistente.setIncluyeBoxMensual(tpNuevosDatos.getIncluyeBoxMensual());
+                }
                 em.merge(tpExistente);
                 tx.commit();
         	}else {

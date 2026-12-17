@@ -9,6 +9,7 @@ import estacionamiento.domain.Usuario;
 import estacionamiento.domain.Suscripcion;
 import estacionamiento.domain.PagoSuscripcion;
 import estacionamiento.domain.TipoPlan;
+import estacionamiento.domain.Vehiculo;
 import estacionamiento.dto.ResultadoCambioPlanDTO;
 
 import estacionamiento.repository.mysql.SuscripcionRepositoryMySQL;
@@ -16,10 +17,12 @@ import estacionamiento.repository.mysql.UsuarioRepositoryMySQL;
 import estacionamiento.repository.mysql.TipoPlanRepositoryMySQL;
 import estacionamiento.repository.mysql.PrecioHistoricoTPRepositoryMySQL;
 import estacionamiento.repository.mysql.PagoSuscripcionRepositoryMySQL;
+import estacionamiento.repository.mysql.VehiculoRepositoryMySQL;
 
 import estacionamiento.service.SuscripcionService;
 import estacionamiento.service.PagoSuscripcionService;
 import estacionamiento.service.TipoPlanService;
+import estacionamiento.service.VehiculoService;
 import estacionamiento.util.AppLogger;
 import estacionamiento.service.MercadoPagoService;
 
@@ -37,6 +40,7 @@ public class MisSuscripcionesServlet extends HttpServlet {
     private SuscripcionService suscripcionService;
     private TipoPlanService tipoPlanService;
     private PagoSuscripcionService pagoService;
+    private VehiculoService vehiculoService;
     private MercadoPagoService mpService;
 
     @Override
@@ -50,6 +54,7 @@ public class MisSuscripcionesServlet extends HttpServlet {
         );
         this.tipoPlanService = new TipoPlanService(new TipoPlanRepositoryMySQL());
         this.pagoService = new PagoSuscripcionService(new PagoSuscripcionRepositoryMySQL());
+        this.vehiculoService = new VehiculoService(new VehiculoRepositoryMySQL());
         this.mpService = new MercadoPagoService();
     }
 
@@ -74,6 +79,9 @@ public class MisSuscripcionesServlet extends HttpServlet {
             Map<Integer, BigDecimal> preciosVigentes = suscripcionService.obtenerPreciosVigentesPorPlan();
             request.setAttribute("preciosVigentesPorPlan", preciosVigentes);
 
+            List<Vehiculo> misVehiculos = vehiculoService.obtenerVehiculosPorUsuario(cliente.getNumero());
+            request.setAttribute("misVehiculos", misVehiculos);
+
             request.getRequestDispatcher("/WEB-INF/views/misSuscripciones.jsp").forward(request, response);
             
         } catch (Exception e) {
@@ -95,7 +103,7 @@ public class MisSuscripcionesServlet extends HttpServlet {
         try {
             if ("contratar".equals(accion)) {
                 int codigoPlan = Integer.parseInt(request.getParameter("codigoPlan"));
-                ResultadoCambioPlanDTO resultado = suscripcionService.cambiarOContratarPlan(
+                ResultadoCambioPlanDTO resultado = suscripcionService.contratarOCambiarPlanCliente(
                     cliente.getNumero(), codigoPlan
                 );
                 request.getSession().setAttribute("exito", resultado.getMensaje());

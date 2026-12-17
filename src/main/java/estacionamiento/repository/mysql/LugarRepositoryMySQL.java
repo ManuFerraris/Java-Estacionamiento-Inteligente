@@ -130,8 +130,14 @@ public class LugarRepositoryMySQL implements LugarRepository {
         		    "AND l.fechaBaja IS NULL " +
         		    "AND l.cochera.fechaBaja IS NULL " +
         		    "AND l.codigo NOT IN (" +
+        		    "    SELECT s.lugarFijo.codigo FROM Suscripcion s " +
+        		    "    WHERE s.estado = estacionamiento.domain.EstadoSuscripcion.ACTIVA " +
+        		    "      AND s.lugarFijo IS NOT NULL" +
+        		    ") " +
+        		    "AND l.codigo NOT IN (" +
         		    "    SELECT r.lugar.codigo FROM Reserva r " +
-        		    "    WHERE r.estado IN (estacionamiento.domain.EstadoReserva.PENDIENTE, " +
+        		    "    WHERE r.lugar IS NOT NULL " +
+        		    "    AND r.estado IN (estacionamiento.domain.EstadoReserva.PENDIENTE, " +
         		    "                       estacionamiento.domain.EstadoReserva.EN_CURSO, " +
         		    "                       estacionamiento.domain.EstadoReserva.SALIDA_PARCIAL) " +
         		    "    AND (r.id.fechaDesde < :fechaHasta AND r.fechaHastaTentativa > :fechaDesde)" +
@@ -164,8 +170,14 @@ public class LugarRepositoryMySQL implements LugarRepository {
 	        	    "AND l.fechaBaja IS NULL " +
 	        	    "AND l.cochera.fechaBaja IS NULL " +
 	        	    "AND l.codigo NOT IN (" +
+	        	    "    SELECT s.lugarFijo.codigo FROM Suscripcion s " +
+	        	    "    WHERE s.estado = estacionamiento.domain.EstadoSuscripcion.ACTIVA " +
+	        	    "      AND s.lugarFijo IS NOT NULL" +
+	        	    ") " +
+	        	    "AND l.codigo NOT IN (" +
 	        	    "    SELECT r.lugar.codigo FROM Reserva r " +
-	        	    "    WHERE r.estado IN (estacionamiento.domain.EstadoReserva.PENDIENTE, " +
+	        	    "    WHERE r.lugar IS NOT NULL " +
+	        	    "    AND r.estado IN (estacionamiento.domain.EstadoReserva.PENDIENTE, " +
 	        	    "                       estacionamiento.domain.EstadoReserva.EN_CURSO, " +
 	        	    "                       estacionamiento.domain.EstadoReserva.SALIDA_PARCIAL) " +
 	        	    "    AND (r.id.fechaDesde < :fechaHasta AND r.fechaHastaTentativa > :fechaDesde)" +
@@ -235,6 +247,61 @@ public class LugarRepositoryMySQL implements LugarRepository {
 	                          .setParameter("codigoCochera", codigoCochera)
 	                          .getSingleResult();
 	        return cantidad != null ? cantidad : 0L;
+	    } finally {
+	        em.close();
+	    }
+	}
+
+	@Override
+	public long contarLugaresActivosDisponiblesParaEventuales(int codigoCochera) {
+	    EntityManager em = emf.createEntityManager();
+	    try {
+	        String jpql = "SELECT COUNT(l) FROM Lugar l " +
+	                      "WHERE l.cochera.codigo = :codigoCochera " +
+	                      "AND l.fechaBaja IS NULL " +
+	                      "AND l.cochera.fechaBaja IS NULL " +
+	                      "AND l.codigo NOT IN (" +
+	                      "    SELECT s.lugarFijo.codigo FROM Suscripcion s " +
+	                      "    WHERE s.estado = estacionamiento.domain.EstadoSuscripcion.ACTIVA " +
+	                      "      AND s.lugarFijo IS NOT NULL" +
+	                      ")";
+	        Long cantidad = em.createQuery(jpql, Long.class)
+	                          .setParameter("codigoCochera", codigoCochera)
+	                          .getSingleResult();
+	        return cantidad != null ? cantidad : 0L;
+	    } finally {
+	        em.close();
+	    }
+	}
+
+	@Override
+	public Lugar obtenerPrimerLugarDisponibleParaMensualista(int codigoCochera) {
+	    EntityManager em = emf.createEntityManager();
+	    try {
+	        String jpql = "SELECT l FROM Lugar l " +
+	                      "WHERE l.cochera.codigo = :codigoCochera " +
+	                      "AND l.fechaBaja IS NULL " +
+	                      "AND l.cochera.fechaBaja IS NULL " +
+	                      "AND l.codigo NOT IN (" +
+	                      "    SELECT s.lugarFijo.codigo FROM Suscripcion s " +
+	                      "    WHERE s.estado = estacionamiento.domain.EstadoSuscripcion.ACTIVA " +
+	                      "      AND s.lugarFijo IS NOT NULL" +
+	                      ") " +
+	                      "AND l.codigo NOT IN (" +
+	                      "    SELECT r.lugar.codigo FROM Reserva r " +
+	                      "    WHERE r.lugar IS NOT NULL " +
+	                      "    AND r.estado IN (" +
+	                      "        estacionamiento.domain.EstadoReserva.PENDIENTE, " +
+	                      "        estacionamiento.domain.EstadoReserva.EN_CURSO, " +
+	                      "        estacionamiento.domain.EstadoReserva.SALIDA_PARCIAL" +
+	                      "    )" +
+	                      ") " +
+	                      "ORDER BY l.numeroPiso ASC, l.codigo ASC";
+	        List<Lugar> resultados = em.createQuery(jpql, Lugar.class)
+	                                   .setParameter("codigoCochera", codigoCochera)
+	                                   .setMaxResults(1)
+	                                   .getResultList();
+	        return resultados.isEmpty() ? null : resultados.get(0);
 	    } finally {
 	        em.close();
 	    }

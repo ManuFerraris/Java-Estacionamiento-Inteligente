@@ -77,6 +77,8 @@ public class SuscripcionRepositoryMySQL implements SuscripcionRepository {
                           "JOIN FETCH s.usuario " +
                           "JOIN FETCH s.tipoPlan " +
                           "LEFT JOIN FETCH s.tipoPlanSiguiente " +
+                          "LEFT JOIN FETCH s.cocheraFija " +
+                          "LEFT JOIN FETCH s.lugarFijo " +
                           "ORDER BY s.id.fechaDesde DESC";
             return em.createQuery(jpql, Suscripcion.class).getResultList();
         } finally {
@@ -92,6 +94,8 @@ public class SuscripcionRepositoryMySQL implements SuscripcionRepository {
                           "JOIN FETCH s.usuario " +
                           "JOIN FETCH s.tipoPlan " +
                           "LEFT JOIN FETCH s.tipoPlanSiguiente " +
+                          "LEFT JOIN FETCH s.cocheraFija " +
+                          "LEFT JOIN FETCH s.lugarFijo " +
                           "WHERE s.id.numero = :numUsuario " +
                           "AND s.estado = :estadoActiva";
             return em.createQuery(jpql, Suscripcion.class)
@@ -106,6 +110,28 @@ public class SuscripcionRepositoryMySQL implements SuscripcionRepository {
     }
 
     @Override
+    public Suscripcion buscarUltimaPorUsuario(int numeroUsuario) {
+        EntityManager em = emf.createEntityManager();
+        try {
+            String jpql = "SELECT s FROM Suscripcion s " +
+                          "JOIN FETCH s.usuario " +
+                          "JOIN FETCH s.tipoPlan " +
+                          "LEFT JOIN FETCH s.tipoPlanSiguiente " +
+                          "LEFT JOIN FETCH s.cocheraFija " +
+                          "LEFT JOIN FETCH s.lugarFijo " +
+                          "WHERE s.id.numero = :numUsuario " +
+                          "ORDER BY s.id.fechaDesde DESC";
+            List<Suscripcion> res = em.createQuery(jpql, Suscripcion.class)
+                .setParameter("numUsuario", numeroUsuario)
+                .setMaxResults(1)
+                .getResultList();
+            return res.isEmpty() ? null : res.get(0);
+        } finally {
+            em.close();
+        }
+    }
+
+    @Override
     public List<Suscripcion> obtenerPorEstado(EstadoSuscripcion estado) {
         EntityManager em = emf.createEntityManager();
         try {
@@ -113,10 +139,52 @@ public class SuscripcionRepositoryMySQL implements SuscripcionRepository {
                           "JOIN FETCH s.usuario " +
                           "JOIN FETCH s.tipoPlan " +
                           "LEFT JOIN FETCH s.tipoPlanSiguiente " +
+                          "LEFT JOIN FETCH s.cocheraFija " +
+                          "LEFT JOIN FETCH s.lugarFijo " +
                           "WHERE s.estado = :estado " +
                           "ORDER BY s.id.fechaDesde ASC";
             return em.createQuery(jpql, Suscripcion.class)
                      .setParameter("estado", estado)
+                     .getResultList();
+        } finally {
+            em.close();
+        }
+    }
+
+    @Override
+    public boolean estaLugarAsignadoAMensualistaActivo(int codigoLugar) {
+        EntityManager em = emf.createEntityManager();
+        try {
+            Long cantidad = em.createQuery(
+                "SELECT COUNT(s) FROM Suscripcion s " +
+                "WHERE s.estado = estacionamiento.domain.EstadoSuscripcion.ACTIVA " +
+                "AND s.lugarFijo.codigo = :codigoLugar",
+                Long.class
+            )
+            .setParameter("codigoLugar", codigoLugar)
+            .getSingleResult();
+            return cantidad != null && cantidad > 0;
+        } finally {
+            em.close();
+        }
+    }
+
+    @Override
+    public List<Suscripcion> obtenerMensualistasActivosPorCochera(int codigoCochera) {
+        EntityManager em = emf.createEntityManager();
+        try {
+            String jpql = "SELECT s FROM Suscripcion s " +
+                          "JOIN FETCH s.usuario " +
+                          "JOIN FETCH s.tipoPlan " +
+                          "LEFT JOIN FETCH s.tipoPlanSiguiente " +
+                          "LEFT JOIN FETCH s.cocheraFija " +
+                          "LEFT JOIN FETCH s.lugarFijo " +
+                          "WHERE s.estado = estacionamiento.domain.EstadoSuscripcion.ACTIVA " +
+                          "AND s.cocheraFija.codigo = :codigoCochera " +
+                          "AND s.lugarFijo IS NOT NULL " +
+                          "ORDER BY s.lugarFijo.codigo ASC";
+            return em.createQuery(jpql, Suscripcion.class)
+                     .setParameter("codigoCochera", codigoCochera)
                      .getResultList();
         } finally {
             em.close();
