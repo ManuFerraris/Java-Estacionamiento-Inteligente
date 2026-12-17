@@ -2,6 +2,7 @@ package estacionamiento.servlet;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -24,6 +25,7 @@ import estacionamiento.service.PagoSuscripcionService;
 import estacionamiento.service.TipoPlanService;
 import estacionamiento.service.VehiculoService;
 import estacionamiento.util.AppLogger;
+import estacionamiento.util.QrSignatureUtil;
 import estacionamiento.service.MercadoPagoService;
 
 import jakarta.servlet.ServletException;
@@ -82,11 +84,29 @@ public class MisSuscripcionesServlet extends HttpServlet {
             List<Vehiculo> misVehiculos = vehiculoService.obtenerVehiculosPorUsuario(cliente.getNumero());
             request.setAttribute("misVehiculos", misVehiculos);
 
+            // Emitimos los Pases QR mensualistas firmados server-side con HMAC-SHA256 (SEC-08)
+            Map<String, String> qrsMensualistaPorPatente = new LinkedHashMap<>();
+            if (activa != null && activa.getId() != null
+                    && activa.getCocheraFija() != null && activa.getLugarFijo() != null
+                    && misVehiculos != null) {
+                for (Vehiculo v : misVehiculos) {
+                    if (v != null && v.getPatente() != null && !v.getPatente().trim().isEmpty()) {
+                        String qrFirmado = QrSignatureUtil.firmarQrMensualista(
+                            activa.getId().getNumero(),
+                            activa.getId().getCodigo(),
+                            v.getPatente()
+                        );
+                        qrsMensualistaPorPatente.put(v.getPatente(), qrFirmado);
+                    }
+                }
+            }
+            request.setAttribute("qrsMensualistaPorPatente", qrsMensualistaPorPatente);
+
             request.getRequestDispatcher("/WEB-INF/views/misSuscripciones.jsp").forward(request, response);
             
         } catch (Exception e) {
         	AppLogger.error("Error crítico al cargar la información de suscripciones para el usuario: " + (cliente != null ? cliente.getNombre() : "Desconocido"), e);
-            request.setAttribute("error", "Error al cargar la información: " + e.getMessage());
+            request.setAttribute("error", "Ocurrió un error al cargar la información de tus suscripciones.");
             request.getRequestDispatcher("/WEB-INF/views/misSuscripciones.jsp").forward(request, response);
         }
     }

@@ -42,6 +42,7 @@ import estacionamiento.repository.mysql.CocheraRepositoryMySQL;
 import estacionamiento.repository.mysql.LugarRepositoryMySQL;
 import estacionamiento.repository.mysql.VehiculoRepositoryMySQL;
 import estacionamiento.util.AppLogger;
+import estacionamiento.util.QrSignatureUtil;
 
 public class SuscripcionService {
 
@@ -514,16 +515,32 @@ public class SuscripcionService {
     }
 
     /**
-     * Valida en tiempo real el acceso de un mensualista en barrera (tótem o cabina).
-     * Soporta pase QR estructurado ("SUSC|ID_USUARIO|CODIGO_PLAN|PATENTE") o patente directa.
-     * No crea ni consulta reservas eventuales; controla estado ACTIVA y morosidad <= 5 días de gracia.
+     * Valida en tiempo real el acceso de un mensualista en cabina atendida por encargado.
+     * Soporta pase QR firmado ("SUSC|ID_USUARIO|CODIGO_PLAN|PATENTE|HMAC16") o patente directa.
      */
     public AccesoMensualistaDTO validarAccesoBarreraMensualista(
             String codigoQRoPatente,
             String operacion,
             Integer codigoCocheraOpcional) {
+        return validarAccesoBarreraMensualista(codigoQRoPatente, operacion, codigoCocheraOpcional, false);
+    }
+
+    /**
+     * Valida en tiempo real el acceso de un mensualista en barrera (tótem desatendido o cabina).
+     * Cuando {@code exigirQrFirmado} es {@code true} (tótem nocturno /api/control-barrera),
+     * exige exclusivamente Pase QR mensualista firmado con HMAC-SHA256 y bloquea patentes manuales (SEC-08).
+     */
+    public AccesoMensualistaDTO validarAccesoBarreraMensualista(
+            String codigoQRoPatente,
+            String operacion,
+            Integer codigoCocheraOpcional,
+            boolean exigirQrFirmado) {
         if (codigoQRoPatente == null || codigoQRoPatente.trim().isEmpty()) {
-            throw new IllegalArgumentException("Debe escanear el pase QR de suscripción o ingresar una patente válida.");
+            throw new IllegalArgumentException(
+                exigirQrFirmado
+                    ? "Debe escanear un Pase QR mensualista firmado válido."
+                    : "Debe escanear el pase QR de suscripción o ingresar una patente válida."
+            );
         }
         if (vehiculoRepository == null) {
             throw new IllegalStateException("Repositorio de vehículos no disponible para validar acceso mensualista.");
@@ -531,23 +548,20 @@ public class SuscripcionService {
 
         String entrada = codigoQRoPatente.trim();
         Integer idUsuarioQr = null;
+        Integer codigoPlanQr = null;
         String patente;
 
         if (entrada.toUpperCase().startsWith("SUSC|")) {
-            String[] partes = entrada.split("\\|");
-            if (partes.length != 4) {
+            QrSignatureUtil.QrMensualistaPayload payload = QrSignatureUtil.validarYParsearQrMensualista(entrada);
+            idUsuarioQr = payload.getIdUsuario();
+            codigoPlanQr = payload.getCodigoPlan();
+            patente = payload.getPatente();
+        } else {
+            if (exigirQrFirmado) {
                 throw new IllegalArgumentException(
-                    "Formato de Pase QR mensualista inválido (esperado: SUSC|ID_USUARIO|CODIGO_PLAN|PATENTE)."
+                    "El tótem automático nocturno exige un Pase QR mensualista firmado. El ingreso por patente manual solo está habilitado en cabina con encargado."
                 );
             }
-            try {
-                idUsuarioQr = Integer.parseInt(partes[1].trim());
-                Integer.parseInt(partes[2].trim()); // validamos que codigoPlan sea numérico
-            } catch (NumberFormatException e) {
-                throw new IllegalArgumentException("El Pase QR mensualista contiene identificadores inválidos.");
-            }
-            patente = partes[3].trim().toUpperCase();
-        } else {
             patente = entrada.toUpperCase();
         }
 
@@ -574,6 +588,13 @@ public class SuscripcionService {
                 );
             }
             throw new IllegalArgumentException("El vehículo " + patente + " no posee una suscripción mensualista activa.");
+        }
+
+        if (codigoPlanQr != null && activa.getTipoPlan() != null
+                && !codigoPlanQr.equals(activa.getTipoPlan().getCodigo())) {
+            throw new IllegalArgumentException(
+                "El Pase QR mensualista no corresponde al plan activo vigente del cliente."
+            );
         }
 
         if (activa.getTipoPlan() == null || !activa.getTipoPlan().isIncluyeBoxMensual()) {

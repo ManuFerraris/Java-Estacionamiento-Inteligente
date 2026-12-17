@@ -38,6 +38,7 @@ import estacionamiento.repository.mysql.UsuarioRepositoryMySQL;
 import estacionamiento.repository.mysql.VehiculoRepositoryMySQL;
 import estacionamiento.service.*;
 import estacionamiento.util.AppLogger;
+import estacionamiento.util.QrSignatureUtil;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -234,7 +235,7 @@ public class PanelEncargadoServlet extends HttpServlet {
 
         } catch (Exception e) {
         	AppLogger.error("Error al cargar el panel operativo del encargado", e);
-            request.setAttribute("error", "Error al cargar el panel operativo: " + e.getMessage());
+            request.setAttribute("error", "Ocurrió un error al cargar el panel operativo. Intentá nuevamente.");
             request.getRequestDispatcher("/WEB-INF/views/panelEncargado.jsp").forward(request, response);
         }
     }
@@ -357,11 +358,14 @@ public class PanelEncargadoServlet extends HttpServlet {
                     response.setStatus(HttpServletResponse.SC_FORBIDDEN);
                     String msg = (se.getMessage() != null) ? se.getMessage().replace("\"", "'") : "Sin autorización.";
                     response.getWriter().write("{\"ok\":false,\"error\":\"" + msg + "\"}");
+                } catch (IllegalArgumentException e) {
+                    response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                    String msg = (e.getMessage() != null) ? e.getMessage().replace("\"", "'") : "Solicitud inválida.";
+                    response.getWriter().write("{\"ok\":false,\"error\":\"" + msg + "\"}");
                 } catch (Exception e) {
                     AppLogger.error("Error al generar QR de Mercado Pago en barrera", e);
-                    response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-                    String msg = (e.getMessage() != null) ? e.getMessage().replace("\"", "'") : "No se pudo generar el QR.";
-                    response.getWriter().write("{\"ok\":false,\"error\":\"" + msg + "\"}");
+                    response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+                    response.getWriter().write("{\"ok\":false,\"error\":\"No se pudo generar el QR de pago en este momento.\"}");
                 }
                 return; // Importante: cortamos acá para NO ejecutar el sendRedirect del final
 
@@ -426,7 +430,7 @@ public class PanelEncargadoServlet extends HttpServlet {
             response.sendRedirect(request.getContextPath() + "/panel-encargado" + sufijoRedirect);
         } catch (Exception e) {
         	AppLogger.error("Error en la operación de cochera (acción: " + accion + ")", e);
-            request.getSession().setAttribute("error", "Error en la operación de cochera: " + e.getMessage());
+            request.getSession().setAttribute("error", "Ocurrió un error inesperado al procesar la operación de cochera.");
             response.sendRedirect(request.getContextPath() + "/panel-encargado" + sufijoRedirect);
         }
     }
@@ -440,25 +444,16 @@ public class PanelEncargadoServlet extends HttpServlet {
     }
 
     /**
-     * Permite armar el ReservaId tanto si el encargado pega el código QR completo 
-     * ("PATENTE|ID_USUARIO|ID_TIPO|FECHA_DESDE") como si viene por campos separados.
+     * Permite armar el ReservaId validando la firma HMAC-SHA256 del Pase QR
+     * ("PATENTE|ID_USUARIO|ID_TIPO|FECHA_DESDE|HMAC16") o desde los campos internos de cabina.
      */
     private ReservaId construirReservaIdDesdeRequest(HttpServletRequest request) {
         String codigoQR = request.getParameter("codigoQR");
         if (codigoQR != null && !codigoQR.trim().isEmpty()) {
-            String[] partes = codigoQR.trim().split("\\|");
-            if (partes.length != 4) {
-                throw new IllegalArgumentException("El código QR escaneado no tiene un formato válido (Patente|Usuario|Tipo|Fecha).");
-            }
-            return new ReservaId(
-                partes[0].trim(),
-                Integer.parseInt(partes[1].trim()),
-                Integer.parseInt(partes[2].trim()),
-                LocalDateTime.parse(partes[3].trim())
-            );
+            return QrSignatureUtil.validarYParsearQrReserva(codigoQR);
         }
 
-        // Si no vino por string QR unificado, leemos los inputs individuales
+        // Si no vino por string QR unificado (ej. modal de cobro de excedente en cabina), leemos los inputs individuales
         String patente = request.getParameter("patente");
         int numUsuario = Integer.parseInt(request.getParameter("numeroUsuario"));
         int numTipoEstadia = Integer.parseInt(request.getParameter("numeroTipoEstadia"));

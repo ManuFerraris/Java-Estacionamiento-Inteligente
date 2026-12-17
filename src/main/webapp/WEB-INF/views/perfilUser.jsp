@@ -84,17 +84,24 @@
 
                             <hr class="my-4">
 
-                            <h6 class="fw-bold mb-3">Cambiar Contraseña</h6>
-                            <p class="small text-muted mb-3">Deja estos campos en blanco si deseas conservar tu contraseña actual.</p>
+                            <h6 class="fw-bold mb-2">Cambiar Contraseña o Correo</h6>
+                            <p class="small text-muted mb-3">Si modificás tu correo o tu contraseña, debés confirmar tu contraseña actual.</p>
+
+                            <div class="mb-3">
+                                <label class="form-label text-muted small fw-bold">Contraseña Actual</label>
+                                <input type="password" class="form-control" id="contraseniaActual" name="contraseniaActual" autocomplete="current-password">
+                                <div class="form-text">Requerida al cambiar contraseña o correo electrónico.</div>
+                            </div>
 
                             <div class="mb-3">
                                 <label class="form-label text-muted small fw-bold">Nueva Contraseña</label>
-                                <input type="password" class="form-control" id="contrasenia" name="contrasenia" minlength="6">
+                                <input type="password" class="form-control" id="contrasenia" name="contrasenia" minlength="8" autocomplete="new-password">
+                                <div class="form-text">Mínimo 8 caracteres. Dejala vacía para conservar la actual.</div>
                             </div>
 
                             <div class="mb-4">
-                                <label class="form-label text-muted small fw-bold">Confirmar Contraseña</label>
-                                <input type="password" class="form-control" id="confirmarContrasenia" name="confirmarContrasenia" minlength="6">
+                                <label class="form-label text-muted small fw-bold">Confirmar Nueva Contraseña</label>
+                                <input type="password" class="form-control" id="confirmarContrasenia" name="confirmarContrasenia" minlength="8" autocomplete="new-password">
                             </div>
 
                             <button type="submit" class="btn btn-success w-100 py-2 fw-bold">

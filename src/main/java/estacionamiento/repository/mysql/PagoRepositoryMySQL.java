@@ -3,6 +3,7 @@ package estacionamiento.repository.mysql;
 import java.util.List;
 import estacionamiento.domain.Pago;
 import estacionamiento.repository.PagoRepository;
+import estacionamiento.util.AppLogger;
 import estacionamiento.util.JPAUtil;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
@@ -30,8 +31,7 @@ public class PagoRepositoryMySQL implements PagoRepository {
             }
             
             em.getTransaction().commit();
-            System.out.println("MySQL: Pago guardado correctamente. ID generado: " + pago.getNumero());
-            System.out.println("Datos del pago: "+pago);
+            AppLogger.info("Pago persistido en MySQL. ID: " + pago.getNumero());
         } catch (Exception e) {
             if (em.getTransaction().isActive()) {
                 em.getTransaction().rollback();
@@ -95,7 +95,7 @@ public class PagoRepositoryMySQL implements PagoRepository {
             em.merge(pagoNuevosDatos); 
             
             em.getTransaction().commit();
-            System.out.println("MySQL: Pago #" + pagoNuevosDatos.getNumero() + " actualizado con éxito.");
+            AppLogger.info("Pago #" + pagoNuevosDatos.getNumero() + " actualizado en MySQL.");
         } catch (Exception e) {
             if (em.getTransaction().isActive()) {
                 em.getTransaction().rollback();
@@ -115,7 +115,7 @@ public class PagoRepositoryMySQL implements PagoRepository {
                 em.getTransaction().begin();
                 em.remove(pagoAEliminar);
                 em.getTransaction().commit();
-                System.out.println("MySQL: Pago eliminado correctamente.");
+                AppLogger.info("Pago #" + numero + " eliminado en MySQL.");
             }
         } catch (Exception e) {
             if (em.getTransaction().isActive()) {

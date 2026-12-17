@@ -2,6 +2,10 @@ package estacionamiento.service;
 
 import org.mindrot.jbcrypt.BCrypt;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.util.Base64;
 import java.util.List;
 import java.time.LocalDate;
 
@@ -9,11 +13,18 @@ import estacionamiento.domain.Reserva;
 import estacionamiento.domain.RolesUsuario;
 import estacionamiento.domain.Usuario;
 import estacionamiento.repository.UsuarioRepository;
+import estacionamiento.util.AppLogger;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.util.UUID;
 
 public class UsuarioService {
+
+	public static final int MIN_PASSWORD_LENGTH = 8;
+	public static final int MAX_PASSWORD_BYTES = 72;
+
+	private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+	private static final int RECOVERY_TOKEN_BYTES = 32;
+	private static final String DUMMY_BCRYPT_HASH = BCrypt.hashpw("dummy-timing-shield-2026!", BCrypt.gensalt(10));
 
 	private final UsuarioRepository usuarioRepository;
 	private final NotificacionService notificacionService;
@@ -72,9 +83,7 @@ public class UsuarioService {
         	}
         }
         
-        if (esNuloOBlanco(nuevoUsuario.getContrasenia()) || nuevoUsuario.getContrasenia().length() < 6) {
-            throw new IllegalArgumentException("La contraseña es obligatoria y debe tener al menos 6 caracteres.");
-        }
+        validarPoliticaContrasenia(nuevoUsuario.getContrasenia(), true);
         // ENCRIPTACIÓN BCRYPT
         // Genera un "salt" aleatorio y hashea la contraseña plana
         String hashContrasenia = BCrypt.hashpw(nuevoUsuario.getContrasenia(), BCrypt.gensalt());
@@ -93,7 +102,51 @@ public class UsuarioService {
         // Si pasa todas las validaciones, delegamos al repositorio
         usuarioRepository.guardar(nuevoUsuario);
         
-        System.out.println("Servicio: Usuario validado y procesado correctamente.");
+        AppLogger.info("Usuario registrado correctamente: " + nuevoUsuario.getNombreUsuario());
+	}
+
+	private void validarPoliticaContrasenia(String contrasenia, boolean obligatoria) {
+		if (esNuloOBlanco(contrasenia)) {
+			if (obligatoria) {
+				throw new IllegalArgumentException(
+					"La contraseña es obligatoria y debe tener al menos " + MIN_PASSWORD_LENGTH + " caracteres."
+				);
+			}
+			return;
+		}
+		if (contrasenia.length() < MIN_PASSWORD_LENGTH) {
+			throw new IllegalArgumentException(
+				"La contraseña debe tener al menos " + MIN_PASSWORD_LENGTH + " caracteres."
+			);
+		}
+		if (contrasenia.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
+			throw new IllegalArgumentException(
+				"La contraseña no puede superar los " + MAX_PASSWORD_BYTES + " bytes."
+			);
+		}
+	}
+
+	public static String hashearTokenRecuperacion(String tokenPlano) {
+		if (tokenPlano == null || tokenPlano.trim().isEmpty()) {
+			return "";
+		}
+		try {
+			MessageDigest md = MessageDigest.getInstance("SHA-256");
+			byte[] digest = md.digest(tokenPlano.trim().getBytes(StandardCharsets.UTF_8));
+			StringBuilder hex = new StringBuilder(digest.length * 2);
+			for (byte b : digest) {
+				hex.append(String.format("%02x", b & 0xff));
+			}
+			return hex.toString();
+		} catch (Exception e) {
+			throw new IllegalStateException("SHA-256 no disponible en esta JVM", e);
+		}
+	}
+
+	private static String generarTokenRecuperacionSeguro() {
+		byte[] bytes = new byte[RECOVERY_TOKEN_BYTES];
+		SECURE_RANDOM.nextBytes(bytes);
+		return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
 	}
 	
 	// Método auxiliar privado para no repetir la lógica de validación de Strings vacíos
@@ -157,9 +210,8 @@ public class UsuarioService {
 	    
 	    if (esNuloOBlanco(usuarioAActualizar.getContrasenia())) {
 	        usuarioAActualizar.setContrasenia(usuarioExistente.getContrasenia());
-	    } else if (usuarioAActualizar.getContrasenia().length() < 6) {
-	        throw new IllegalArgumentException("Si desea cambiar la contraseña, debe tener al menos 6 caracteres.");
 	    } else {
+	        validarPoliticaContrasenia(usuarioAActualizar.getContrasenia(), true);
 	        // ENCRIPTACIÓN DE NUEVA CLAVE 
 	        String nuevoHash = BCrypt.hashpw(usuarioAActualizar.getContrasenia(), BCrypt.gensalt());
 	        usuarioAActualizar.setContrasenia(nuevoHash);
@@ -206,24 +258,56 @@ public class UsuarioService {
 	    }
 	    
 	    usuarioRepository.actualizar(numero, usuarioAActualizar);
-	    System.out.println("Servicio: Usuario " + usuarioAActualizar.getNumero() + " validado y actualizado con éxito.");
+	    AppLogger.info("Usuario actualizado con éxito: ID " + numero);
 	}
 
-	// Siempre devolvemos el mensaje generico para evitar ataque de fuerza bruta.
+	/**
+	 * Actualización de perfil propio (/perfil-user): exige verificar {@code contraseniaActual}
+	 * mediante BCrypt siempre que se modifique la contraseña o el correo electrónico (SEC-15).
+	 */
+	public void actualizarPerfilPropio(Integer numero, Usuario usuarioAActualizar, String contraseniaActual) {
+	    if (usuarioAActualizar == null) {
+	        throw new IllegalArgumentException("Los datos del perfil no pueden ser nulos.");
+	    }
+	    Usuario usuarioExistente = buscarPorNumero(numero);
+
+	    boolean cambiaContrasenia = !esNuloOBlanco(usuarioAActualizar.getContrasenia());
+	    String mailActual = (usuarioExistente.getMail() != null) ? usuarioExistente.getMail().trim() : "";
+	    String mailNuevo = (usuarioAActualizar.getMail() != null) ? usuarioAActualizar.getMail().trim() : "";
+	    boolean cambiaMail = !mailNuevo.equalsIgnoreCase(mailActual);
+
+	    if (cambiaContrasenia || cambiaMail) {
+	        if (esNuloOBlanco(contraseniaActual)
+	                || usuarioExistente.getContrasenia() == null
+	                || !BCrypt.checkpw(contraseniaActual, usuarioExistente.getContrasenia())) {
+	            throw new IllegalArgumentException(
+	                "Debés ingresar tu contraseña actual correcta para modificar tu contraseña o correo electrónico."
+	            );
+	        }
+	    }
+
+	    actualizar(numero, usuarioAActualizar);
+	}
+
+	// Siempre devolvemos el mensaje genérico y ejecutamos BCrypt dummy si el usuario no existe (SEC-16).
 	public Usuario autenticar(String nombreUsuario, String contraseniaPlana) {
         if (esNuloOBlanco(nombreUsuario) || esNuloOBlanco(contraseniaPlana)) {
             throw new IllegalArgumentException("Debe ingresar usuario y contraseña.");
         }
 
         Usuario usuario = usuarioRepository.buscarPorNombreUsuario(nombreUsuario);
-        
-        // Si el usuario no existe o la contraseña encriptada no coincide con la plana
-        if (usuario == null || usuario.getFechaBaja() != null ||
-        	    !BCrypt.checkpw(contraseniaPlana, usuario.getContrasenia())) {
-        	    throw new IllegalArgumentException("Credenciales incorrectas o usuario inactivo.");
-        	}
 
-        System.out.println("Servicio: Login exitoso para el usuario " + usuario.getNombreUsuario());
+        if (usuario == null || usuario.getFechaBaja() != null || usuario.getContrasenia() == null) {
+            // Mitigación de Timing Attack (SEC-16): igualamos tiempo de cómputo con verificación dummy
+            BCrypt.checkpw(contraseniaPlana, DUMMY_BCRYPT_HASH);
+            throw new IllegalArgumentException("Credenciales incorrectas o usuario inactivo.");
+        }
+
+        if (!BCrypt.checkpw(contraseniaPlana, usuario.getContrasenia())) {
+            throw new IllegalArgumentException("Credenciales incorrectas o usuario inactivo.");
+        }
+
+        AppLogger.info("Login exitoso para el usuario " + usuario.getNombreUsuario());
         return usuario;
     }
 
@@ -239,7 +323,7 @@ public class UsuarioService {
         // Reutilizamos el método que ya valida campos, hashea la clave y la guarda.
         this.registrarUsuario(nuevoCliente);
         
-        System.out.println("Servicio: Nuevo CLIENTE registrado exitosamente desde la web pública.");
+        AppLogger.info("Nuevo CLIENTE registrado desde la web pública: " + nuevoCliente.getNombreUsuario());
     }
 
 	// Metodo secundario o de ayuda para obtener las reservas pero desde el usuario (no lo usaos por ahora).
@@ -274,14 +358,16 @@ public class UsuarioService {
 	    	//throw new IllegalArgumentException("Ups, algo no salio como debia ;(");
 	    }
 
-	    String token = UUID.randomUUID().toString();
+	    String tokenPlano = generarTokenRecuperacionSeguro();
+	    String tokenHash = hashearTokenRecuperacion(tokenPlano);
 	    LocalDateTime expiracion = LocalDateTime.now(ZONA_AR).plusMinutes(15);
 
-	    usuario.setTokenRecuperacion(token);
+	    // Persistimos únicamente el hash SHA-256 en base de datos (SEC-12)
+	    usuario.setTokenRecuperacion(tokenHash);
 	    usuario.setTokenExpiracion(expiracion);
-	    usuarioRepository.actualizar(usuario.getNumero() , usuario);
+	    usuarioRepository.actualizar(usuario.getNumero(), usuario);
 
-	    String enlace = urlBase + "/restablecer-clave?token=" + token;
+	    String enlace = urlBase + "/restablecer-clave?token=" + tokenPlano;
 	    notificacionService.enviarRecuperacionContrasenia(usuario, enlace);
 	}
 
@@ -289,7 +375,8 @@ public class UsuarioService {
 	    if (esNuloOBlanco(token)) {
 	        return false;
 	    }
-	    Usuario usuario = usuarioRepository.buscarPorTokenRecuperacion(token.trim());
+	    String tokenHash = hashearTokenRecuperacion(token);
+	    Usuario usuario = usuarioRepository.buscarPorTokenRecuperacion(tokenHash);
 	    if (usuario == null || usuario.getFechaBaja() != null || usuario.getTokenExpiracion() == null) {
 	        return false;
 	    }
@@ -301,7 +388,8 @@ public class UsuarioService {
 	        throw new IllegalArgumentException("El enlace de recuperación es inválido.");
 	    }
 
-	    Usuario usuario = usuarioRepository.buscarPorTokenRecuperacion(token.trim());
+	    String tokenHash = hashearTokenRecuperacion(token);
+	    Usuario usuario = usuarioRepository.buscarPorTokenRecuperacion(tokenHash);
 	    LocalDateTime ahora = LocalDateTime.now(ZONA_AR);
 
 	    if (usuario == null || usuario.getFechaBaja() != null
@@ -310,9 +398,7 @@ public class UsuarioService {
 	        throw new IllegalArgumentException("El enlace de recuperación expiró o ya fue utilizado. Solicitá uno nuevo.");
 	    }
 
-	    if (esNuloOBlanco(nuevaContrasenia) || nuevaContrasenia.length() < 6) {
-	        throw new IllegalArgumentException("La nueva contraseña debe tener al menos 6 caracteres.");
-	    }
+	    validarPoliticaContrasenia(nuevaContrasenia, true);
 
 	    if (!nuevaContrasenia.equals(confirmarContrasenia)) {
 	        throw new IllegalArgumentException("Las contraseñas ingresadas no coinciden.");

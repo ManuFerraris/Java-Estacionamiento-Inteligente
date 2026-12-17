@@ -38,7 +38,7 @@ public class TipoPlanServlet extends HttpServlet {
             request.getRequestDispatcher("/WEB-INF/views/tipoPlanes.jsp").forward(request, response);
         } catch(Exception e) {
         	AppLogger.error("Error al cargar la lista de tipos de planes", e);
-            request.setAttribute("error", "Error al cargar los planes: " + e.getMessage());
+            request.setAttribute("error", "Ocurrió un error al cargar los tipos de plan.");
             request.getRequestDispatcher("/WEB-INF/views/tipoPlanes.jsp").forward(request, response);
         }
     }
@@ -102,7 +102,7 @@ public class TipoPlanServlet extends HttpServlet {
             doGet(request, response);
         } catch (Exception e) {
         	AppLogger.error("Error inesperado en la gestión de tipos de planes (acción: " + request.getParameter("accion") + ")", e);
-            request.setAttribute("error", "Error inesperado: " + e.getMessage());
+            request.setAttribute("error", "Ocurrió un error inesperado al procesar el tipo de plan.");
             doGet(request, response);
         }
     }

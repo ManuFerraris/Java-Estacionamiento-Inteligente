@@ -1,6 +1,8 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8"%>
 <%@ page import="java.util.List" %>
+<%@ page import="java.util.Map" %>
 <%@ page import="java.time.format.DateTimeFormatter" %>
+<%@ page import="estacionamiento.domain.claves.ReservaId" %>
 <%@ page import="estacionamiento.domain.Usuario" %>
 <%@ page import="estacionamiento.domain.Vehiculo" %>
 <%@ page import="estacionamiento.domain.TipoEstadia" %>
@@ -241,7 +243,6 @@
                                         
                                         if (seniaPendiente) {
                                             tienePagosPendientes = true;
-                                            String conceptoSenia = "Seña Reserva - " + res.getVehiculo().getPatente();
                         %>
                                             <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
                                                 <div>
@@ -253,7 +254,6 @@
                                                     <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
                                                     <input type="hidden" name="accion" value="pagarPendiente">
                                                     <input type="hidden" name="idPago" value="<%= res.getPagoSenia().getNumero() %>">
-                                                    <input type="hidden" name="concepto" value="<%= HtmlEscapeUtil.escapeHtml(conceptoSenia) %>">
                                                     <button type="submit" class="btn btn-warning btn-sm fw-bold text-dark">
                                                         <i class="bi bi-wallet2 me-1"></i>Pagar
                                                     </button>
@@ -268,7 +268,6 @@
 
                                         if (saldoPendiente) {
                                             tienePagosPendientes = true;
-                                            String conceptoSaldo = "Saldo Estadía - " + res.getVehiculo().getPatente();
                         %>
                                             <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
                                                 <div>
@@ -280,7 +279,6 @@
                                                     <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
                                                     <input type="hidden" name="accion" value="pagarPendiente">
                                                     <input type="hidden" name="idPago" value="<%= res.getPagoSaldo().getNumero() %>">
-                                                    <input type="hidden" name="concepto" value="<%= HtmlEscapeUtil.escapeHtml(conceptoSaldo) %>">
                                                     <button type="submit" class="btn btn-warning btn-sm fw-bold text-dark">
                                                         <i class="bi bi-wallet2 me-1"></i>Pagar
                                                     </button>
@@ -319,6 +317,7 @@
                                 <tbody>
                                     <% 
                                         List<Reserva> misReservas = (List<Reserva>) request.getAttribute("misReservas");
+                                        Map<ReservaId, String> qrsFirmadosPorReserva = (Map<ReservaId, String>) request.getAttribute("qrsFirmadosPorReserva");
                                         if (misReservas != null && !misReservas.isEmpty()) {
                                             for(Reserva r : misReservas) {
                                                 
@@ -356,14 +355,15 @@
                                         
                                         <!-- 5. Columna: Acciones -->
                                         <td>
-                                            <!-- BOTÓN QR: Visible si tiene que entrar, salir o reingresar -->
-                                            <% if (r.getEstado() == EstadoReserva.PENDIENTE || r.getEstado() == EstadoReserva.EN_CURSO || r.getEstado() == EstadoReserva.SALIDA_PARCIAL) { %>
+                                            <!-- BOTÓN QR: Visible si tiene que entrar, salir o reingresar (firmado server-side SEC-08) -->
+                                            <% if (r.getEstado() == EstadoReserva.PENDIENTE || r.getEstado() == EstadoReserva.EN_CURSO || r.getEstado() == EstadoReserva.SALIDA_PARCIAL) {
+                                                   String qrFirmado = (qrsFirmadosPorReserva != null && qrsFirmadosPorReserva.containsKey(r.getId()))
+                                                           ? qrsFirmadosPorReserva.get(r.getId()) : "";
+                                            %>
                                                 <button type="button"
                                                         class="btn btn-primary btn-sm fw-bold shadow-sm me-1 mb-1 btn-pase-qr"
                                                         data-patente="<%= HtmlEscapeUtil.escapeHtml(r.getId().getPatenteVehiculo()) %>"
-                                                        data-usuario="<%= r.getId().getNumeroUsuario() %>"
-                                                        data-tipo="<%= r.getId().getNumeroTipoEstadia() %>"
-                                                        data-desde="<%= HtmlEscapeUtil.escapeHtml(r.getId().getFechaDesde()) %>">
+                                                        data-qr="<%= HtmlEscapeUtil.escapeHtml(qrFirmado) %>">
                                                     <i class="bi bi-qr-code"></i> Pase
                                                 </button>
                                             <% } %>
@@ -618,7 +618,7 @@
 
 	        document.querySelectorAll('.btn-pase-qr').forEach(btn => {
 	            btn.addEventListener('click', () => {
-	                generarPaseQR(btn.dataset.patente, btn.dataset.usuario, btn.dataset.tipo, btn.dataset.desde);
+	                generarPaseQR(btn.dataset.patente, btn.dataset.qr);
 	            });
 	        });
 
@@ -628,11 +628,11 @@
 	            });
 	        });
 	        
-	        // FUNCIÓN PARA DIBUJAR EL QR
+	        // FUNCIÓN PARA DIBUJAR EL QR FIRMADO EMITIDO POR EL SERVIDOR (SEC-08)
 	        let patenteQrActual = '';
-	        function generarPaseQR(patente, usuario, tipoEstadia, fechaDesde) {
+	        function generarPaseQR(patente, cadenaQR) {
+	        	if (!cadenaQR) return;
 	        	patenteQrActual = patente;
-	            const cadenaQR = patente + "|" + usuario + "|" + tipoEstadia + "|" + fechaDesde;
 	
 	            new QRious({
 	                element: document.getElementById('canvasQR'),

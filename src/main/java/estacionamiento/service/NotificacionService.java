@@ -11,6 +11,7 @@ import estacionamiento.domain.Usuario;
 import estacionamiento.domain.Vehiculo;
 import estacionamiento.util.AppLogger;
 import estacionamiento.util.EmailUtil;
+import estacionamiento.util.QrSignatureUtil;
 import estacionamiento.util.QrUtil;
 
 import java.time.LocalDateTime;
@@ -28,7 +29,7 @@ public class NotificacionService {
 	    }
 		CompletableFuture.runAsync(() -> {
 	        try {
-	            System.out.println("Enviando correo [" + contexto + "] a: " + correoDestino);
+	            AppLogger.info("Enviando correo [" + contexto + "] a: " + correoDestino);
 	            EmailUtil.enviarCorreo(correoDestino, asunto, cuerpo);
 	        } catch (Throwable t) {
 	        	Exception ex = (t instanceof Exception) ? (Exception) t : new Exception(t);
@@ -46,7 +47,7 @@ public class NotificacionService {
 
 	    CompletableFuture.runAsync(() -> {
 	        try {
-	            System.out.println("Generando QR y enviando correo [" + contexto + "] a: " + correoDestino);
+	            AppLogger.info("Generando QR y enviando correo [" + contexto + "] a: " + correoDestino);
 	            byte[] qrPng = QrUtil.generarQrPng(contenidoQr, 280);
 	            EmailUtil.enviarCorreoConQr(correoDestino, asunto, cuerpoHtml, qrPng, nombreArchivo);
 	        } catch (Throwable t) {
@@ -106,11 +107,13 @@ public class NotificacionService {
         // 4. Disparo Asíncrono sin qr
         enviarCorreoAsync(correoDestino, asunto, cuerpo, "Confirmación de Reserva");
         
-        // Armamos la cadena que lee la barrera (Patente|Usuario|TipoEstadia|FechaDesde)
-        String cadenaQR = patente + "|"
-                + reserva.getId().getNumeroUsuario() + "|"
-                + reserva.getId().getNumeroTipoEstadia() + "|"
-                + desde;
+        // Armamos la cadena firmada HMAC-SHA256 que lee la barrera (Patente|Usuario|TipoEstadia|FechaDesde|HMAC16)
+        String cadenaQR = QrSignatureUtil.firmarQrReserva(
+                patente,
+                reserva.getId().getNumeroUsuario(),
+                reserva.getId().getNumeroTipoEstadia(),
+                desde
+        );
 
         String cuerpoHtml = "<div style='font-family: Arial, sans-serif; color: #222; max-width: 600px;'>"
                 + "<p style='line-height: 1.5;'>" + cuerpo.replace("\n", "<br>") + "</p>"

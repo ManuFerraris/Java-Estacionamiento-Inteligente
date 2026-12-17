@@ -71,7 +71,7 @@ public class LugarServlet extends HttpServlet {
 
             request.setAttribute(
                 "error",
-                "Error al cargar datos: " + e.getMessage()
+                "Ocurrió un error al cargar los datos de lugares."
             );
 
             request.getRequestDispatcher(
@@ -218,7 +218,7 @@ public class LugarServlet extends HttpServlet {
 
             request.getSession().setAttribute(
                 "error",
-                "Error inesperado: " + e.getMessage()
+                "Ocurrió un error inesperado al procesar la operación de lugar."
             );
         }
 

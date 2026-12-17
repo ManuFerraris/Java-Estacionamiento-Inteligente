@@ -37,13 +37,13 @@
 
                                 <div class="mb-3">
                                     <label class="form-label small fw-bold text-muted">Nueva contraseña</label>
-                                    <input type="password" name="nuevaContrasenia" class="form-control" minlength="6" required autofocus>
-                                    <div class="form-text small">Mínimo 6 caracteres.</div>
+                                    <input type="password" name="nuevaContrasenia" class="form-control" minlength="8" required autofocus>
+                                    <div class="form-text small">Mínimo 8 caracteres.</div>
                                 </div>
 
                                 <div class="mb-4">
                                     <label class="form-label small fw-bold text-muted">Confirmar contraseña</label>
-                                    <input type="password" name="confirmarContrasenia" class="form-control" minlength="6" required>
+                                    <input type="password" name="confirmarContrasenia" class="form-control" minlength="8" required>
                                 </div>
 
                                 <button type="submit" class="btn btn-success w-100 fw-bold py-2">

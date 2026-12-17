@@ -41,6 +41,7 @@ public class PerfilUserServlet extends HttpServlet {
 
         try {
             // Validamos las contraseñas en el backend antes de armar el objeto
+            String contraseniaActual = request.getParameter("contraseniaActual");
             String nuevaContrasenia = request.getParameter("contrasenia");
             String confirmarContrasenia = request.getParameter("confirmarContrasenia");
 
@@ -66,7 +67,8 @@ public class PerfilUserServlet extends HttpServlet {
             usuarioEditado.setRol(usuarioLogueado.getRol());
             usuarioEditado.setMailRecuperacion(usuarioLogueado.getMailRecuperacion());
 
-            usuarioService.actualizar(usuarioLogueado.getNumero(), usuarioEditado);
+            // SEC-15: exige contraseña actual validada con BCrypt si cambia clave o correo electrónico
+            usuarioService.actualizarPerfilPropio(usuarioLogueado.getNumero(), usuarioEditado, contraseniaActual);
 
             // Si el usuario cambió su contraseña, rotamos el ID de sesión y el token CSRF (SEC-09/SEC-02)
             if (nuevaContrasenia != null && !nuevaContrasenia.trim().isEmpty()) {

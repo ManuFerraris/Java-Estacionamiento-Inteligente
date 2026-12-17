@@ -315,7 +315,7 @@
                                 <div class="position-relative">
                                     <div class="form-floating">
                                         <input type="password" class="form-control rounded-3 pe-5" id="contrasenia" name="contrasenia"
-                                               placeholder="Contraseña" autocomplete="new-password" required minlength="6">
+                                               placeholder="Contraseña" autocomplete="new-password" required minlength="8">
                                         <label for="contrasenia" class="text-muted"><i class="bi bi-lock me-2"></i>Contraseña *</label>
                                     </div>
                                     <button type="button"
@@ -331,7 +331,7 @@
                                 <div class="position-relative">
                                     <div class="form-floating">
                                         <input type="password" class="form-control rounded-3 pe-5" id="confirmarContrasenia" name="confirmarContrasenia"
-                                               placeholder="Confirmar contraseña" autocomplete="new-password" required minlength="6">
+                                               placeholder="Confirmar contraseña" autocomplete="new-password" required minlength="8">
                                         <label for="confirmarContrasenia" class="text-muted"><i class="bi bi-lock-fill me-2"></i>Confirmar contraseña *</label>
                                     </div>
                                     <button type="button"
@@ -347,7 +347,7 @@
 
                         <!-- Ayuda dinámica de contraseña -->
                         <div class="d-flex justify-content-between align-items-center mb-4 px-1">
-                            <small class="text-muted">Mínimo 6 caracteres.</small>
+                            <small class="text-muted">Mínimo 8 caracteres.</small>
                             <small id="feedbackPassword" class="fw-semibold"></small>
                         </div>
 

@@ -432,12 +432,18 @@
                             <strong><%= HtmlEscapeUtil.escapeHtml(activa.getCocheraFija().getNombre()) %></strong> (Box #<%= activa.getLugarFijo().getCodigo() %>).
                         </p>
 
-                        <% if (misVehiculos != null && !misVehiculos.isEmpty()) { %>
+                        <%
+                            Map<String, String> qrsMensualistaPorPatente = (Map<String, String>) request.getAttribute("qrsMensualistaPorPatente");
+                            if (misVehiculos != null && !misVehiculos.isEmpty()) {
+                        %>
                             <div class="mb-3 text-start">
                                 <label for="selectPatenteQrMensual" class="form-label small fw-bold text-secondary">Vehículo registrado:</label>
                                 <select id="selectPatenteQrMensual" class="form-select form-select-sm" onchange="generarQrMensualista()">
-                                    <% for (Vehiculo v : misVehiculos) { %>
-                                        <option value="<%= HtmlEscapeUtil.escapeHtml(v.getPatente()) %>"><%= HtmlEscapeUtil.escapeHtml(v.getPatente()) %><%= (v.getDescripcion() != null && !v.getDescripcion().isEmpty()) ? " - " + HtmlEscapeUtil.escapeHtml(v.getDescripcion()) : "" %></option>
+                                    <% for (Vehiculo v : misVehiculos) {
+                                           String qrFirmado = (qrsMensualistaPorPatente != null) ? qrsMensualistaPorPatente.get(v.getPatente()) : "";
+                                    %>
+                                        <option value="<%= HtmlEscapeUtil.escapeHtml(v.getPatente()) %>"
+                                                data-qr="<%= HtmlEscapeUtil.escapeHtml(qrFirmado) %>"><%= HtmlEscapeUtil.escapeHtml(v.getPatente()) %><%= (v.getDescripcion() != null && !v.getDescripcion().isEmpty()) ? " - " + HtmlEscapeUtil.escapeHtml(v.getDescripcion()) : "" %></option>
                                     <% } %>
                                 </select>
                             </div>
@@ -478,10 +484,9 @@
             const canvas = document.getElementById('canvasQrMensualista');
             if (!selectPatente || !canvas) return;
 
-            const patente = selectPatente.value;
-            const idUsuario = '<%= (activa != null && activa.getId() != null) ? activa.getId().getNumero() : "" %>';
-            const codigoPlan = '<%= (activa != null && activa.getId() != null) ? activa.getId().getCodigo() : "" %>';
-            const cadenaQr = 'SUSC|' + idUsuario + '|' + codigoPlan + '|' + patente;
+            const opcion = selectPatente.options[selectPatente.selectedIndex];
+            const cadenaQr = opcion ? (opcion.dataset.qr || '') : '';
+            if (!cadenaQr) return;
 
             new QRious({
                 element: canvas,

@@ -34,6 +34,7 @@ import estacionamiento.service.CocheraService;
 import estacionamiento.service.ReservaService;
 import estacionamiento.service.SuscripcionService;
 import estacionamiento.util.AppLogger;
+import estacionamiento.util.QrSignatureUtil;
 import estacionamiento.service.MercadoPagoService;
 import estacionamiento.service.NotificacionService;
 
@@ -172,9 +173,13 @@ public class ControlBarreraServlet extends HttpServlet {
                 response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
                 out.print("{\"error\": \"Acción GET no reconocida.\"}");
             }
-        } catch (Exception e) {
+        } catch (IllegalArgumentException e) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             out.print("{\"estado\": \"ERROR\", \"error\": \"" + escaparJson(e.getMessage()) + "\"}");
+        } catch (Exception e) {
+            AppLogger.error("Error al consultar estado de pago en terminal de barrera", e);
+            response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+            out.print("{\"estado\": \"ERROR\", \"error\": \"No se pudo consultar el estado del pago.\"}");
         } finally {
             out.flush();
         }
@@ -197,30 +202,30 @@ public class ControlBarreraServlet extends HttpServlet {
             // Asociamos la operación a la cochera autorizada de la terminal en HttpSession (anti-IDOR SEC-05)
             Integer codigoCocheraTerminal = resolverCocheraAutorizadaTerminal(request);
 
-            // Capturamos el nuevo parámetro que nos dice qué hacer
-            String operacion = request.getParameter("operacion"); // "INGRESO" o "SALIDA"
+            // Capturamos parámetros de la terminal automática nocturna (exige Pase QR firmado HMAC-SHA256, SEC-08)
+            String operacion = request.getParameter("operacion"); // "INGRESO", "SALIDA" o "LIBERAR_POR_MP"
             String tipoAcceso = request.getParameter("tipoAcceso");
             String codigoQRoPatente = request.getParameter("codigoQRoPatente");
             String codigoQR = request.getParameter("codigoQR");
-            String patenteParam = request.getParameter("patente");
-            String numeroTipoEstadiaParam = request.getParameter("numeroTipoEstadia");
-            String fechaDesdeParam = request.getParameter("fechaDesde");
 
-            // Flujo Mensualista: QR SUSC|ID_USUARIO|CODIGO_PLAN|PATENTE o patente directa (sin reserva eventual)
+            String qrBruto = (codigoQR != null && !codigoQR.trim().isEmpty())
+                    ? codigoQR.trim()
+                    : ((codigoQRoPatente != null && !codigoQRoPatente.trim().isEmpty()) ? codigoQRoPatente.trim() : null);
+
+            if (qrBruto == null) {
+                throw new IllegalArgumentException(
+                    "El tótem nocturno exige escanear un Pase QR firmado válido (Reserva o Mensualista)."
+                );
+            }
+
+            // Flujo Mensualista: exige QR firmado SUSC|ID_USUARIO|CODIGO_PLAN|PATENTE|HMAC16 (sin patente manual)
             boolean esFlujoMensualista = "MENSUALISTA".equalsIgnoreCase(tipoAcceso)
-                    || (codigoQRoPatente != null && !codigoQRoPatente.trim().isEmpty())
-                    || (codigoQR != null && codigoQR.trim().toUpperCase().startsWith("SUSC|"))
-                    || (patenteParam != null && !patenteParam.trim().isEmpty()
-                        && (numeroTipoEstadiaParam == null || numeroTipoEstadiaParam.trim().isEmpty())
-                        && (fechaDesdeParam == null || fechaDesdeParam.trim().isEmpty()));
+                    || qrBruto.toUpperCase().startsWith("SUSC|")
+                    || !qrBruto.contains("|");
 
             if (esFlujoMensualista) {
-                String entradaMensualista = (codigoQRoPatente != null && !codigoQRoPatente.trim().isEmpty())
-                        ? codigoQRoPatente
-                        : ((codigoQR != null && !codigoQR.trim().isEmpty()) ? codigoQR : patenteParam);
-
                 AccesoMensualistaDTO acceso = suscripcionService.validarAccesoBarreraMensualista(
-                    entradaMensualista, operacion, codigoCocheraTerminal
+                    qrBruto, operacion, codigoCocheraTerminal, true
                 );
 
                 response.setStatus(HttpServletResponse.SC_OK);
@@ -235,13 +240,10 @@ public class ControlBarreraServlet extends HttpServlet {
 
             String paramDefinitiva = request.getParameter("esDefinitiva"); // Si es una salida temporal o definitiva
             boolean esDefinitiva = paramDefinitiva == null || Boolean.parseBoolean(paramDefinitiva);
-            
-            String patente = patenteParam.trim();
-            Integer numeroUsuario = Integer.parseInt(request.getParameter("numeroUsuario").trim());
-            Integer numeroTipoEstadia = Integer.parseInt(numeroTipoEstadiaParam.trim());
-            LocalDateTime fechaDesde = LocalDateTime.parse(fechaDesdeParam.trim());
-            
-            ReservaId idReserva = new ReservaId(patente, numeroUsuario, numeroTipoEstadia, fechaDesde);
+
+            // Validamos firma HMAC-SHA256 del Pase QR de reserva antes de operar
+            ReservaId idReserva = QrSignatureUtil.validarYParsearQrReserva(qrBruto);
+            String patente = idReserva.getPatenteVehiculo();
             reservaService.validarReservaPerteneceACochera(idReserva, codigoCocheraTerminal);
             
             if ("INGRESO".equals(operacion)) {
