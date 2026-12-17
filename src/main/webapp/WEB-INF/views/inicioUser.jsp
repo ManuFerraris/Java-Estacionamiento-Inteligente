@@ -108,7 +108,7 @@
                             <span class="badge rounded-pill hero-badge text-uppercase px-3 py-2 mb-3">
                                 <i class="bi bi-shield-check me-1 text-info"></i>Portal del Ciudadano · Municipalidad de Rosario
                             </span>
-                            <h1 class="fw-bold mb-2 h2">¡Hola, <%= nombreMostrar %>!</h1>
+                            <h1 class="fw-bold mb-2 h2">¡Hola, <%= HtmlEscapeUtil.escapeHtml(nombreMostrar) %>!</h1>
                             <p class="mb-0 fs-5" style="color: rgba(255, 255, 255, 0.82); max-width: 640px;">
                                 Gestioná tus reservas, suscripciones y vehículos en las cocheras municipales desde un solo lugar.
                             </p>

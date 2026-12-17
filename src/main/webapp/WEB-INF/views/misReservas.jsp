@@ -64,7 +64,7 @@
         <% } else { %>
             <div class="alert alert-success bg-success bg-opacity-10 border border-success border-start border-4 shadow-sm rounded-4 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <div class="small text-dark">
-                    <span class="badge bg-success me-2"><i class="bi bi-star-fill me-1"></i>Plan <%= politica.getNombrePlan() %></span>
+                    <span class="badge bg-success me-2"><i class="bi bi-star-fill me-1"></i>Plan <%= HtmlEscapeUtil.escapeHtml(politica.getNombrePlan()) %></span>
                     <strong><%= politica.getPorcentajeDescuento() %>% de descuento</strong> en tus reservas
                     &nbsp;·&nbsp; Anticipación máxima: <strong><%= politica.getDiasAnticipacionMax() %> días</strong>
                     <% if (politica.isReembolsoCancelacion24h()) { %>
@@ -87,6 +87,7 @@
                     </div>
                     <div class="card-body p-4">
                         <form action="<%= request.getContextPath() %>/mis-reservas-user" method="POST" id="formReserva">
+                            <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
                             
                             <!-- Selección de Cochera -->
 							<div class="mb-3">
@@ -99,7 +100,7 @@
 							                for(Cochera c : cocheras) {
 							                    if (c.getFechaBaja() == null) {
 							        %>
-							            <option value="<%= c.getCodigo() %>"><%= c.getNombre() %> - <%= c.getDireccion() %></option>
+							            <option value="<%= c.getCodigo() %>"><%= HtmlEscapeUtil.escapeHtml(c.getNombre()) %> - <%= HtmlEscapeUtil.escapeHtml(c.getDireccion()) %></option>
 							        <% 
 							                    }
 							                }
@@ -119,7 +120,7 @@
 							            <option value="" disabled selected>Selecciona tu vehículo...</option>
 							            <% for(Vehiculo v : misVehiculos) { %>
 							                <!-- Asegurate de que getDescripcion() exista, sino usá getMarca() + getModelo() -->
-							                <option value="<%= v.getPatente() %>"><%= v.getPatente() %> - <%= v.getDescripcion() %></option>
+							                <option value="<%= HtmlEscapeUtil.escapeHtml(v.getPatente()) %>"><%= HtmlEscapeUtil.escapeHtml(v.getPatente()) %> - <%= HtmlEscapeUtil.escapeHtml(v.getDescripcion()) %></option>
 							            <% } %>
 							        </select>
 							    <% } else { %>
@@ -151,7 +152,7 @@
                                         if (tipos != null) {
                                             for(TipoEstadia t : tipos) {
                                     %>
-                                        <option value="<%= t.getNumero() %>"><%= t.getDescripcion() %></option>
+                                        <option value="<%= t.getNumero() %>"><%= HtmlEscapeUtil.escapeHtml(t.getDescripcion()) %></option>
                                     <% 
                                             }
                                         } 
@@ -208,7 +209,7 @@
                             
                             <div class="text-center mt-3 small text-muted">
                                 <% if (politica.isTieneSuscripcionActiva()) { %>
-                                    *Beneficio de tu plan <strong><%= politica.getNombrePlan() %></strong> (<%= politica.getPorcentajeDescuento() %>% OFF) aplicado automáticamente.
+                                    *Beneficio de tu plan <strong><%= HtmlEscapeUtil.escapeHtml(politica.getNombrePlan()) %></strong> (<%= politica.getPorcentajeDescuento() %>% OFF) aplicado automáticamente.
                                 <% } else { %>
                                     *Sin suscripción activa: tarifa plena y anticipación máxima de 48 hs.
                                 <% } %>
@@ -245,13 +246,14 @@
                                             <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
                                                 <div>
                                                     <span class="badge bg-warning text-dark mb-1">Seña Pendiente</span>
-                                                    <h6 class="mb-0 fw-bold"><%= res.getVehiculo().getPatente() %> <small class="text-muted fw-normal">(<%= res.getId().getFechaDesde().format(dtf) %>)</small></h6>
+                                                    <h6 class="mb-0 fw-bold"><%= HtmlEscapeUtil.escapeHtml(res.getVehiculo().getPatente()) %> <small class="text-muted fw-normal">(<%= res.getId().getFechaDesde().format(dtf) %>)</small></h6>
                                                     <small class="text-muted fw-bold">$ <%= res.getPagoSenia().getMonto() %></small>
                                                 </div>
                                                 <form action="<%= request.getContextPath() %>/mis-reservas-user" method="POST" class="m-0">
+                                                    <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
                                                     <input type="hidden" name="accion" value="pagarPendiente">
                                                     <input type="hidden" name="idPago" value="<%= res.getPagoSenia().getNumero() %>">
-                                                    <input type="hidden" name="concepto" value="<%= conceptoSenia %>">
+                                                    <input type="hidden" name="concepto" value="<%= HtmlEscapeUtil.escapeHtml(conceptoSenia) %>">
                                                     <button type="submit" class="btn btn-warning btn-sm fw-bold text-dark">
                                                         <i class="bi bi-wallet2 me-1"></i>Pagar
                                                     </button>
@@ -271,13 +273,14 @@
                                             <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
                                                 <div>
                                                     <span class="badge bg-info text-dark mb-1">Saldo Restante / Estadía</span>
-                                                    <h6 class="mb-0 fw-bold"><%= res.getVehiculo().getPatente() %> <small class="text-muted fw-normal">(<%= res.getTipoEstadia().getDescripcion() %>)</small></h6>
+                                                    <h6 class="mb-0 fw-bold"><%= HtmlEscapeUtil.escapeHtml(res.getVehiculo().getPatente()) %> <small class="text-muted fw-normal">(<%= HtmlEscapeUtil.escapeHtml(res.getTipoEstadia().getDescripcion()) %>)</small></h6>
                                                     <small class="text-muted fw-bold">$ <%= res.getPagoSaldo().getMonto() %></small>
                                                 </div>
                                                 <form action="<%= request.getContextPath() %>/mis-reservas-user" method="POST" class="m-0">
+                                                    <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
                                                     <input type="hidden" name="accion" value="pagarPendiente">
                                                     <input type="hidden" name="idPago" value="<%= res.getPagoSaldo().getNumero() %>">
-                                                    <input type="hidden" name="concepto" value="<%= conceptoSaldo %>">
+                                                    <input type="hidden" name="concepto" value="<%= HtmlEscapeUtil.escapeHtml(conceptoSaldo) %>">
                                                     <button type="submit" class="btn btn-warning btn-sm fw-bold text-dark">
                                                         <i class="bi bi-wallet2 me-1"></i>Pagar
                                                     </button>
@@ -331,11 +334,11 @@
                                         <!-- 1. Columna: Fecha Ingreso -->
                                         <td>
                                             <div class="fw-bold"><%= r.getId().getFechaDesde().format(dtf) %></div>
-                                            <div class="small text-muted"><%= r.getTipoEstadia().getDescripcion() %></div>
+                                            <div class="small text-muted"><%= HtmlEscapeUtil.escapeHtml(r.getTipoEstadia().getDescripcion()) %></div>
                                         </td>
                                         
                                         <!-- 2. Columna: Patente -->
-                                        <td class="fw-bold"><%= r.getVehiculo().getPatente() %></td>
+                                        <td class="fw-bold"><%= HtmlEscapeUtil.escapeHtml(r.getVehiculo().getPatente()) %></td>
                                         
                                         <!-- 3. Columna: Lugar Asignado -->
                                         <td>
@@ -351,12 +354,16 @@
                                             <span class="badge <%= colorBadge %> estado-badge rounded-pill"><%= r.getEstado().name() %></span>
                                         </td>
                                         
-                                        <!-- 5. Columna: Acciones (ACÁ ESTÁN LOS BOTONES REPARADOS) -->
+                                        <!-- 5. Columna: Acciones -->
                                         <td>
                                             <!-- BOTÓN QR: Visible si tiene que entrar, salir o reingresar -->
                                             <% if (r.getEstado() == EstadoReserva.PENDIENTE || r.getEstado() == EstadoReserva.EN_CURSO || r.getEstado() == EstadoReserva.SALIDA_PARCIAL) { %>
-                                                <button class="btn btn-primary btn-sm fw-bold shadow-sm me-1 mb-1" 
-                                                        onclick="generarPaseQR('<%= r.getId().getPatenteVehiculo() %>', '<%= r.getId().getNumeroUsuario() %>', '<%= r.getId().getNumeroTipoEstadia() %>', '<%= r.getId().getFechaDesde() %>')">
+                                                <button type="button"
+                                                        class="btn btn-primary btn-sm fw-bold shadow-sm me-1 mb-1 btn-pase-qr"
+                                                        data-patente="<%= HtmlEscapeUtil.escapeHtml(r.getId().getPatenteVehiculo()) %>"
+                                                        data-usuario="<%= r.getId().getNumeroUsuario() %>"
+                                                        data-tipo="<%= r.getId().getNumeroTipoEstadia() %>"
+                                                        data-desde="<%= HtmlEscapeUtil.escapeHtml(r.getId().getFechaDesde()) %>">
                                                     <i class="bi bi-qr-code"></i> Pase
                                                 </button>
                                             <% } %>
@@ -364,9 +371,11 @@
                                             <!-- BOTÓN CANCELAR: Solo visible si aún no ingresó -->
                                             <% if (r.getEstado() == EstadoReserva.PENDIENTE) { %>
 											    <button type="button"
-											            class="btn btn-outline-danger btn-sm mb-1"
+											            class="btn btn-outline-danger btn-sm mb-1 btn-cancelar-reserva"
 											            title="Cancelar reserva"
-											            onclick="cancelarReserva('<%= r.getId().getPatenteVehiculo() %>', '<%= r.getId().getNumeroTipoEstadia() %>', '<%= r.getId().getFechaDesde() %>')">
+											            data-patente="<%= HtmlEscapeUtil.escapeHtml(r.getId().getPatenteVehiculo()) %>"
+											            data-tipo="<%= r.getId().getNumeroTipoEstadia() %>"
+											            data-desde="<%= HtmlEscapeUtil.escapeHtml(r.getId().getFechaDesde()) %>">
 											        <i class="bi bi-x-circle"></i>Cancelar
 											    </button>
                                             <% } else if (r.getEstado() == EstadoReserva.EN_CURSO) { %>
@@ -401,20 +410,32 @@
     
     <!-- Formulario oculto para enviar la cancelación por POST -->
 	<form action="<%= request.getContextPath() %>/mis-reservas-user" method="POST" id="formCancelarReserva" class="d-none">
+	    <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
 	    <input type="hidden" name="accion" value="cancelar">
 	    <input type="hidden" name="patente" id="cancelPatente">
 	    <input type="hidden" name="idTipoEstadia" id="cancelTipoEstadia">
 	    <input type="hidden" name="fechaDesde" id="cancelFechaDesde">
 	</form>
 
+	<div id="datosPoliticaReserva"
+	     data-nombre-plan="<%= HtmlEscapeUtil.escapeHtml(politica.getNombrePlan()) %>"
+	     data-error="<%= HtmlEscapeUtil.escapeHtml(error) %>"
+	     data-exito="<%= HtmlEscapeUtil.escapeHtml(exito) %>"
+	     class="d-none"></div>
+	<%
+	    if (error != null) session.removeAttribute("error");
+	    if (exito != null) session.removeAttribute("exito");
+	%>
+
     <!-- Script de validaciones -->
 	<script>
 	        // 1. Declaración de TODAS las referencias al DOM arriba de todo
+	        const datosPoliticaEl = document.getElementById('datosPoliticaReserva');
 	        const HORAS_ANTICIPACION_MAX = <%= politica.getHorasAnticipacionMax() %>;
 	        const DIAS_ANTICIPACION_MAX = <%= politica.getDiasAnticipacionMax() %>;
 	        const TIENE_SUSCRIPCION_ACTIVA = <%= politica.isTieneSuscripcionActiva() %>;
 	        const TIENE_REEMBOLSO_24H = <%= politica.isTieneSuscripcionActiva() && politica.isReembolsoCancelacion24h() %>;
-	        const NOMBRE_PLAN_ACTIVO = "<%= politica.getNombrePlan() %>";
+	        const NOMBRE_PLAN_ACTIVO = datosPoliticaEl ? (datosPoliticaEl.dataset.nombrePlan || '') : '';
 
 	        const selectCochera = document.querySelector('select[name="idCochera"]');
 	        const selectTipoEstadia = document.getElementById('selectTipoEstadia');
@@ -585,16 +606,27 @@
 	        // Ejecutar una vez al cargar la página
 	        actualizarYVerificarSlots();
 	
-	        // Alertas Flash
-	        <% if (error != null) { %>
-	            Swal.fire({ icon: 'error', title: 'Operación denegada', text: `<%= error %>` });
-	            <% session.removeAttribute("error"); %>
-	        <% } %>
-	        
-	        <% if (exito != null) { %>
-	            Swal.fire({ icon: 'success', title: '¡Reserva Exitosa!', text: `<%= exito %>` });
-	            <% session.removeAttribute("exito"); %>
-	        <% } %>
+	        // Alertas Flash (leídas desde atributos data-* escapados)
+	        const flashErr = datosPoliticaEl ? datosPoliticaEl.dataset.error : '';
+	        const flashOk = datosPoliticaEl ? datosPoliticaEl.dataset.exito : '';
+	        if (flashErr) {
+	            Swal.fire({ icon: 'error', title: 'Operación denegada', text: flashErr });
+	        }
+	        if (flashOk) {
+	            Swal.fire({ icon: 'success', title: '¡Reserva Exitosa!', text: flashOk });
+	        }
+
+	        document.querySelectorAll('.btn-pase-qr').forEach(btn => {
+	            btn.addEventListener('click', () => {
+	                generarPaseQR(btn.dataset.patente, btn.dataset.usuario, btn.dataset.tipo, btn.dataset.desde);
+	            });
+	        });
+
+	        document.querySelectorAll('.btn-cancelar-reserva').forEach(btn => {
+	            btn.addEventListener('click', () => {
+	                cancelarReserva(btn.dataset.patente, btn.dataset.tipo, btn.dataset.desde);
+	            });
+	        });
 	        
 	        // FUNCIÓN PARA DIBUJAR EL QR
 	        let patenteQrActual = '';

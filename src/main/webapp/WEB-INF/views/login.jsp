@@ -1,4 +1,6 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8"%>
+<%@ page import="estacionamiento.util.HtmlEscapeUtil" %>
+<%@ page import="estacionamiento.util.CsrfTokenUtil" %>
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -232,21 +234,26 @@
                     %>
                         <div class="alert alert-danger d-flex align-items-center py-2 px-3 rounded-3" role="alert">
                             <i class="bi bi-exclamation-triangle-fill me-2 flex-shrink-0"></i>
-                            <div><%= error %></div>
+                            <div><%= HtmlEscapeUtil.escapeHtml(error) %></div>
                         </div>
                     <% } %>
 
                     <% 
                         String exitoRegistro = (String) request.getAttribute("exitoRegistro");
+                        if (exitoRegistro == null) {
+                            exitoRegistro = (String) session.getAttribute("exito");
+                            if (exitoRegistro != null) session.removeAttribute("exito");
+                        }
                         if (exitoRegistro != null) { 
                     %>
                         <div class="alert alert-success d-flex align-items-center py-2 px-3 rounded-3" role="alert">
                             <i class="bi bi-check-circle-fill me-2 flex-shrink-0"></i>
-                            <div><%= exitoRegistro %></div>
+                            <div><%= HtmlEscapeUtil.escapeHtml(exitoRegistro) %></div>
                         </div>
                     <% } %>
 
                     <form action="<%= request.getContextPath() %>/login" method="POST" id="formLogin">
+                        <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
                         
                         <div class="form-floating mb-3">
                             <input type="text" class="form-control rounded-3" id="nombreUsuario" name="nombreUsuario"

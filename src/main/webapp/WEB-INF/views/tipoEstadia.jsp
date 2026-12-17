@@ -77,6 +77,8 @@
                               method="POST"
                               id="formTipoEstadia">
 
+                            <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
+
                             <input type="hidden"
                                    name="accion"
                                    id="accion"
@@ -188,6 +190,8 @@
                                                   method="POST"
                                                   class="m-0"
                                                   onsubmit="return confirmarEliminacion(event, this)">
+
+                                                <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
 
                                                 <input type="hidden"
                                                        name="accion"

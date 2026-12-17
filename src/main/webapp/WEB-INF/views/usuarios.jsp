@@ -37,6 +37,7 @@
                     </div>
                     <div class="card-body">
                         <form action="<%= request.getContextPath() %>/usuarios" method="POST" id="formUsuario">
+                            <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
                             <input type="hidden" name="accion" id="accionForm" value="crear">
                             <input type="hidden" name="numero" id="numeroUsuario" value="">
                             
@@ -76,7 +77,7 @@
                                     <option value="">-- Asignar más tarde --</option>
                                     <% if (listaCocheras != null) {
                                         for (Cochera c : listaCocheras) { %>
-                                            <option value="<%= c.getCodigo() %>"><%= c.getNombre() %> (<%= c.getDireccion() %>)</option>
+                                            <option value="<%= c.getCodigo() %>"><%= HtmlEscapeUtil.escapeHtml(c.getNombre()) %> (<%= HtmlEscapeUtil.escapeHtml(c.getDireccion()) %>)</option>
                                     <%  }
                                        } %>
                                 </select>
@@ -133,6 +134,7 @@
                     </div>
                     <div class="card-body">
                         <form action="<%= request.getContextPath() %>/usuarios" method="POST">
+                            <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
                             <input type="hidden" name="accion" value="asignarCochera">
                             <div class="mb-3">
                                 <label class="form-label text-muted small fw-bold">Seleccionar Encargado Activo</label>
@@ -141,7 +143,7 @@
                                     <% if (lista != null) {
                                         for (Usuario u : lista) {
                                             if (u.getRol() == RolesUsuario.ENCARGADO && u.getFechaBaja() == null) { %>
-                                                <option value="<%= u.getNumero() %>"><%= u.getApellido() %>, <%= u.getNombre() %> (<%= u.getNombreUsuario() %>)</option>
+                                                <option value="<%= u.getNumero() %>"><%= HtmlEscapeUtil.escapeHtml(u.getApellido()) %>, <%= HtmlEscapeUtil.escapeHtml(u.getNombre()) %> (<%= HtmlEscapeUtil.escapeHtml(u.getNombreUsuario()) %>)</option>
                                     <%      }
                                         }
                                        } %>
@@ -153,7 +155,7 @@
                                     <option value="" disabled selected>Elija una cochera...</option>
                                     <% if (listaCocheras != null) {
                                         for (Cochera c : listaCocheras) { %>
-                                            <option value="<%= c.getCodigo() %>"><%= c.getNombre() %> - <%= c.getDireccion() %></option>
+                                            <option value="<%= c.getCodigo() %>"><%= HtmlEscapeUtil.escapeHtml(c.getNombre()) %> - <%= HtmlEscapeUtil.escapeHtml(c.getDireccion()) %></option>
                                     <%  }
                                        } %>
                                 </select>
@@ -199,13 +201,13 @@
                                             <tr>
                                                 <td class="ps-3 fw-bold text-secondary"><%= u.getNumero() %></td>
                                                 <td>
-                                                    <span class="fw-semibold text-primary d-block"><%= u.getNombreUsuario() %></span>
+                                                    <span class="fw-semibold text-primary d-block"><%= HtmlEscapeUtil.escapeHtml(u.getNombreUsuario()) %></span>
                                                     <span class="badge <%= badgeRol %> mt-1"><%= u.getRol() != null ? u.getRol().name() : "CLIENTE" %></span>
                                                 </td>
-                                                <td><%= u.getApellido() %>, <%= u.getNombre() %></td>
+                                                <td><%= HtmlEscapeUtil.escapeHtml(u.getApellido()) %>, <%= HtmlEscapeUtil.escapeHtml(u.getNombre()) %></td>
                                                 <td>
-                                                    <div class="small"><i class="bi bi-envelope me-1"></i><%= u.getMail() %></div>
-                                                    <div class="small text-muted"><i class="bi bi-telephone me-1"></i><%= u.getNumeroTelefono() != null ? u.getNumeroTelefono() : "-" %></div>
+                                                    <div class="small"><i class="bi bi-envelope me-1"></i><%= HtmlEscapeUtil.escapeHtml(u.getMail()) %></div>
+                                                    <div class="small text-muted"><i class="bi bi-telephone me-1"></i><%= u.getNumeroTelefono() != null ? HtmlEscapeUtil.escapeHtml(u.getNumeroTelefono()) : "-" %></div>
                                                 </td>
                                                 <td>
                                                     <% if (u.getFechaBaja() != null) { %>
@@ -224,14 +226,23 @@
                                                     %>
                                                     <div class="d-flex justify-content-center gap-2">
                                                         <% if (puedeGestionarFila) { %>
-                                                            <button type="button" class="btn btn-warning btn-sm text-dark" 
+                                                            <button type="button" class="btn btn-warning btn-sm text-dark btn-editar-usuario" 
                                                                     title="Editar Usuario"
-                                                                    onclick="cargarDatosEdicion('<%= u.getNumero() %>', '<%= u.getNombre() %>', '<%= u.getApellido() %>', '<%= u.getNombreUsuario() %>', '<%= u.getRol() != null ? u.getRol().name() : "" %>', '<%= u.getMail() %>', '<%= u.getMailRecuperacion() != null ? u.getMailRecuperacion() : "" %>', '<%= u.getNumeroTelefono() != null ? u.getNumeroTelefono() : "" %>', '<%= u.getDireccion() != null ? u.getDireccion() : "" %>')">
+                                                                    data-numero="<%= u.getNumero() %>"
+                                                                    data-nombre="<%= HtmlEscapeUtil.escapeHtml(u.getNombre()) %>"
+                                                                    data-apellido="<%= HtmlEscapeUtil.escapeHtml(u.getApellido()) %>"
+                                                                    data-usuario="<%= HtmlEscapeUtil.escapeHtml(u.getNombreUsuario()) %>"
+                                                                    data-rol="<%= u.getRol() != null ? u.getRol().name() : "" %>"
+                                                                    data-mail="<%= HtmlEscapeUtil.escapeHtml(u.getMail()) %>"
+                                                                    data-mailrecup="<%= HtmlEscapeUtil.escapeHtml(u.getMailRecuperacion()) %>"
+                                                                    data-telefono="<%= HtmlEscapeUtil.escapeHtml(u.getNumeroTelefono()) %>"
+                                                                    data-direccion="<%= HtmlEscapeUtil.escapeHtml(u.getDireccion()) %>">
                                                                 <i class="bi bi-pencil-square"></i>
                                                             </button>
                                                         
                                                             <% if (u.getFechaBaja() != null) { %>
                                                                 <form action="<%= request.getContextPath() %>/usuarios" method="POST" class="m-0">
+                                                                    <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
                                                                     <input type="hidden" name="accion" value="altaLogica">
                                                                     <input type="hidden" name="numero" value="<%= u.getNumero() %>">
                                                                     <button type="submit" class="btn btn-outline-success btn-sm" 
@@ -242,6 +253,7 @@
                                                                 </form>
                                                             <% } else if (!esMiPropiaCuenta) { %>
                                                                 <form action="<%= request.getContextPath() %>/usuarios" method="POST" class="m-0">
+                                                                    <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
                                                                     <input type="hidden" name="accion" value="bajaLogica">
                                                                     <input type="hidden" name="numero" value="<%= u.getNumero() %>">
                                                                     <button type="submit" class="btn btn-outline-danger btn-sm" 
@@ -297,12 +309,12 @@
                                     for (AsignacionCochera asig : asignacionesActivas) { %>
                                         <tr>
                                             <td class="ps-3">
-                                                <div class="fw-bold text-dark"><%= asig.getCochera().getNombre() %></div>
-                                                <div class="small text-muted"><%= asig.getCochera().getDireccion() %></div>
+                                                <div class="fw-bold text-dark"><%= HtmlEscapeUtil.escapeHtml(asig.getCochera().getNombre()) %></div>
+                                                <div class="small text-muted"><%= HtmlEscapeUtil.escapeHtml(asig.getCochera().getDireccion()) %></div>
                                             </td>
                                             <td>
-                                                <span class="fw-semibold"><%= asig.getUsuario().getApellido() %>, <%= asig.getUsuario().getNombre() %></span>
-                                                <span class="badge bg-light text-secondary border ms-1"><%= asig.getUsuario().getNombreUsuario() %></span>
+                                                <span class="fw-semibold"><%= HtmlEscapeUtil.escapeHtml(asig.getUsuario().getApellido()) %>, <%= HtmlEscapeUtil.escapeHtml(asig.getUsuario().getNombre()) %></span>
+                                                <span class="badge bg-light text-secondary border ms-1"><%= HtmlEscapeUtil.escapeHtml(asig.getUsuario().getNombreUsuario()) %></span>
                                             </td>
                                             <td>
                                                 <span class="badge bg-success bg-opacity-10 text-success border border-success">
@@ -311,6 +323,7 @@
                                             </td>
                                             <td class="text-center">
                                                 <form action="<%= request.getContextPath() %>/usuarios" method="POST" class="m-0">
+                                                    <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
                                                     <input type="hidden" name="accion" value="finalizarAsignacion">
                                                     <input type="hidden" name="numeroUsuario" value="<%= asig.getId().getNumeroUsuario() %>">
                                                     <input type="hidden" name="codigoCochera" value="<%= asig.getId().getCodigoCochera() %>">
@@ -346,6 +359,11 @@
         if (exito != null) session.removeAttribute("exito");
     %>
     
+    <div id="flashMensajesUsuarios"
+         data-error="<%= HtmlEscapeUtil.escapeHtml(error) %>"
+         data-exito="<%= HtmlEscapeUtil.escapeHtml(exito) %>"
+         class="d-none"></div>
+
     <script>
         function verificarRolEncargado() {
             const rolSelect = document.getElementById('rol');
@@ -437,23 +455,39 @@
             document.getElementById('btnCancelar').classList.add('d-none');
         }
     
-        <% if (error != null && !error.isEmpty()) { %>
+        document.querySelectorAll('.btn-editar-usuario').forEach(btn => {
+            btn.addEventListener('click', () => {
+                cargarDatosEdicion(
+                    btn.dataset.numero,
+                    btn.dataset.nombre || '',
+                    btn.dataset.apellido || '',
+                    btn.dataset.usuario || '',
+                    btn.dataset.rol || '',
+                    btn.dataset.mail || '',
+                    btn.dataset.mailrecup || '',
+                    btn.dataset.telefono || '',
+                    btn.dataset.direccion || ''
+                );
+            });
+        });
+
+        const flashUsu = document.getElementById('flashMensajesUsuarios');
+        if (flashUsu && flashUsu.dataset.error) {
             Swal.fire({
                 icon: 'error',
                 title: 'Hubo un problema',
-                text: `<%= error %>`,
+                text: flashUsu.dataset.error,
                 confirmButtonColor: '#d33'
             });
-        <% } %>
-
-        <% if (exito != null && !exito.isEmpty()) { %>
+        }
+        if (flashUsu && flashUsu.dataset.exito) {
             Swal.fire({
                 icon: 'success',
                 title: '¡Operación Exitosa!',
-                text: `<%= exito %>`,
+                text: flashUsu.dataset.exito,
                 confirmButtonColor: '#198754'
             });
-        <% } %>
+        }
     </script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>

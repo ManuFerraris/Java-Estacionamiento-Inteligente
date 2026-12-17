@@ -1,6 +1,8 @@
 <%@ page language="java" pageEncoding="UTF-8"%>
 <%@ page import="estacionamiento.domain.Usuario" %>
 <%@ page import="estacionamiento.domain.RolesUsuario" %>
+<%@ page import="estacionamiento.util.HtmlEscapeUtil" %>
+<%@ page import="estacionamiento.util.CsrfTokenUtil" %>
 
 <%
     Usuario usuarioSesion = (Usuario) session.getAttribute("usuarioLogueado");
@@ -39,12 +41,15 @@
         <div class="d-flex align-items-center">
             <span class="text-light me-3 small d-none d-md-inline">
                 <i class="bi bi-person-circle me-1"></i>
-                <%= usuarioSesion.getNombreUsuario() %> 
-                <span class="badge bg-secondary ms-1"><%= usuarioSesion.getRol().name() %></span>
+                <%= HtmlEscapeUtil.escapeHtml(usuarioSesion.getNombreUsuario()) %> 
+                <span class="badge bg-secondary ms-1"><%= HtmlEscapeUtil.escapeHtml(usuarioSesion.getRol().name()) %></span>
             </span>
-            <a href="<%= request.getContextPath() %>/logout" class="btn btn-outline-danger btn-sm">
-                <i class="bi bi-box-arrow-right me-1"></i><span class="d-none d-md-inline">Salir</span>
-            </a>
+            <form action="<%= request.getContextPath() %>/logout" method="POST" class="m-0 d-inline">
+                <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
+                <button type="submit" class="btn btn-outline-danger btn-sm">
+                    <i class="bi bi-box-arrow-right me-1"></i><span class="d-none d-md-inline">Salir</span>
+                </button>
+            </form>
         </div>
         
     </div>

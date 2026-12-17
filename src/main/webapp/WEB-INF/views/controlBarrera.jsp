@@ -3,6 +3,8 @@
 <%@ page import="estacionamiento.domain.Cochera" %>
 <%@ page import="estacionamiento.domain.Usuario" %>
 <%@ page import="estacionamiento.domain.RolesUsuario" %>
+<%@ page import="estacionamiento.util.HtmlEscapeUtil" %>
+<%@ page import="estacionamiento.util.CsrfTokenUtil" %>
 <%
     Usuario uTerminal = (Usuario) session.getAttribute("usuarioLogueado");
     Cochera cocheraTerminal = (Cochera) request.getAttribute("cocheraTerminal");
@@ -16,6 +18,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
     <title>Tótem Autoservicio Nocturno - MR Estacionamiento</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
@@ -69,14 +72,14 @@
                 <% if (cocheraTerminal != null) { %>
                     <div class="mt-2 d-flex justify-content-center align-items-center gap-2 flex-wrap">
                         <span class="badge bg-primary bg-opacity-75 px-3 py-1">
-                            <i class="bi bi-building me-1"></i>Sede activa: <%= cocheraTerminal.getNombre() %>
+                            <i class="bi bi-building me-1"></i>Sede activa: <%= HtmlEscapeUtil.escapeHtml(cocheraTerminal.getNombre()) %>
                         </span>
                         <% if (cocherasAutorizadas != null && cocherasAutorizadas.size() > 1) { %>
                             <form action="<%= request.getContextPath() %>/terminal-barrera" method="GET" class="m-0">
                                 <select name="idCochera" class="form-select form-select-sm bg-dark text-white border-secondary" onchange="this.form.submit()">
                                     <% for (Cochera c : cocherasAutorizadas) { %>
                                         <option value="<%= c.getCodigo() %>" <%= c.getCodigo().equals(cocheraTerminal.getCodigo()) ? "selected" : "" %>>
-                                            Cambiar sede: <%= c.getNombre() %>
+                                            Cambiar sede: <%= HtmlEscapeUtil.escapeHtml(c.getNombre()) %>
                                         </option>
                                     <% } %>
                                 </select>
@@ -130,6 +133,7 @@
 
     <script>
         const CONTEXT_PATH = '<%= request.getContextPath() %>';
+        const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]').getAttribute('content') || '';
         const switchModo = document.getElementById('switchModo');
         const contenedorSalidaTemporal = document.getElementById('contenedorSalidaTemporal');
         const labelEntrada = document.getElementById('labelEntrada');
@@ -211,6 +215,22 @@
             if (!lectorQR.disabled) e.target.focus();
         });
 
+        function mostrarErrorSimple(claseAlert, iconoClase, titulo, textoMensaje) {
+            resultadoDiv.innerHTML =
+                '<div class="alert ' + claseAlert + ' p-4 rounded-4 shadow-sm">' +
+                    '<i class="bi ' + iconoClase + ' d-block mb-2" style="font-size: 2.5rem;"></i>' +
+                    '<h5 class="fw-bold mb-1" id="resTituloError"></h5>' +
+                    '<p class="fw-semibold mt-2 mb-0" id="resTextoError"></p>' +
+                '</div>';
+            document.getElementById('resTituloError').textContent = titulo;
+            document.getElementById('resTextoError').textContent = textoMensaje;
+        }
+
+        function mostrarErrorConexion(detalle) {
+            resultadoDiv.innerHTML = '<div class="alert alert-dark rounded-4" id="resErrorConexion"></div>';
+            document.getElementById('resErrorConexion').textContent = 'Error de conexión con la central: ' + detalle;
+        }
+
         function procesarBarreraMensualista(operacion, codigoQRoPatente) {
             limpiarTimers();
 
@@ -222,7 +242,10 @@
 
             fetch(CONTEXT_PATH + '/api/control-barrera', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'X-CSRF-Token': CSRF_TOKEN
+                },
                 body: new URLSearchParams({
                     'tipoAcceso': 'MENSUALISTA',
                     'operacion': operacion,
@@ -239,20 +262,19 @@
                 } else {
                     lectorQR.disabled = false;
                     switchModo.disabled = false;
-                    resultadoDiv.innerHTML =
-                        '<div class="alert alert-danger p-4 rounded-4 shadow-sm">' +
-                            '<i class="bi bi-x-octagon-fill d-block mb-2 text-danger" style="font-size: 2.5rem;"></i>' +
-                            '<h5 class="fw-bold mb-1">Acceso Mensualista Denegado</h5>' +
-                            '<p class="fw-semibold mt-2 mb-0">' + (res.data.error || 'No se pudo validar la suscripción mensual.') + '</p>' +
-                        '</div>';
+                    mostrarErrorSimple(
+                        'alert-danger',
+                        'bi-x-octagon-fill text-danger',
+                        'Acceso Mensualista Denegado',
+                        res.data.error || 'No se pudo validar la suscripción mensual.'
+                    );
                     lectorQR.focus();
                 }
             })
             .catch(function (error) {
                 lectorQR.disabled = false;
                 switchModo.disabled = false;
-                resultadoDiv.innerHTML =
-                    '<div class="alert alert-dark rounded-4">Error de conexión con la central: ' + error.message + '</div>';
+                mostrarErrorConexion(error.message);
             });
         }
 
@@ -262,15 +284,19 @@
             resultadoDiv.innerHTML =
                 '<div class="py-3">' +
                     '<div class="spinner-border text-primary" role="status"></div>' +
-                    '<p class="mt-2 text-primary fw-bold mb-0">Procesando vehículo ' + patente + '...</p>' +
+                    '<p class="mt-2 text-primary fw-bold mb-0" id="resProcesandoPatente"></p>' +
                 '</div>';
+            document.getElementById('resProcesandoPatente').textContent = 'Procesando vehículo ' + patente + '...';
 
             const esTemporal = document.getElementById('checkSalidaTemporal').checked;
             const esDefinitiva = !esTemporal;
 
             fetch(CONTEXT_PATH + '/api/control-barrera', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'X-CSRF-Token': CSRF_TOKEN
+                },
                 body: new URLSearchParams({
                     'operacion': operacion,
                     'patente': patente,
@@ -292,20 +318,19 @@
                 } else {
                     lectorQR.disabled = false;
                     switchModo.disabled = false;
-                    resultadoDiv.innerHTML =
-                        '<div class="alert alert-warning p-4 rounded-4 shadow-sm">' +
-                            '<i class="bi bi-x-circle-fill d-block mb-2 text-warning" style="font-size: 2.5rem;"></i>' +
-                            '<h5 class="fw-bold text-dark mb-1">Operación Denegada</h5>' +
-                            '<p class="text-dark fw-semibold mt-2 mb-0">' + (res.data.error || 'Error desconocido en la validación.') + '</p>' +
-                        '</div>';
+                    mostrarErrorSimple(
+                        'alert-warning text-dark',
+                        'bi-x-circle-fill text-warning',
+                        'Operación Denegada',
+                        res.data.error || 'Error desconocido en la validación.'
+                    );
                     lectorQR.focus();
                 }
             })
             .catch(function (error) {
                 lectorQR.disabled = false;
                 switchModo.disabled = false;
-                resultadoDiv.innerHTML =
-                    '<div class="alert alert-dark rounded-4">Error de conexión con la central: ' + error.message + '</div>';
+                mostrarErrorConexion(error.message);
             });
         }
 
@@ -326,9 +351,10 @@
                     badgeMensualista +
                     '<i class="bi bi-check-circle-fill d-block mb-2" style="font-size: 2.8rem;"></i>' +
                     '<h4 class="fw-bold mb-1">BARRERA ABIERTA</h4>' +
-                    '<p class="mb-2">' + mensaje + '</p>' +
+                    '<p class="mb-2" id="resMensajeOk"></p>' +
                     '<small class="text-muted">Volviendo a espera en unos segundos...</small>' +
                 '</div>';
+            document.getElementById('resMensajeOk').textContent = mensaje || '';
 
             lectorQR.focus();
             timeoutResetTotem = setTimeout(resetearTotem, 5000);
@@ -345,10 +371,10 @@
                         '<i class="bi bi-exclamation-octagon-fill me-2"></i>EXCEDENTE DE ESTADÍA · PAGO REQUERIDO' +
                     '</div>' +
                     '<div class="card-body p-4">' +
-                        '<p class="small text-muted mb-2">' + data.mensaje + '</p>' +
+                        '<p class="small text-muted mb-2" id="cobroMensaje"></p>' +
                         '<div class="bg-light py-2 px-4 rounded-3 d-inline-block border mb-3">' +
-                            '<span class="text-muted small d-block">Total a abonar (' + patente + ')</span>' +
-                            '<span class="fw-bold fs-3 text-danger">$ ' + data.monto + '</span>' +
+                            '<span class="text-muted small d-block" id="cobroPatenteLabel"></span>' +
+                            '<span class="fw-bold fs-3 text-danger" id="cobroMontoValor"></span>' +
                         '</div>' +
                         '<div class="mb-3">' +
                             '<div class="p-3 bg-white rounded-4 d-inline-block border shadow-sm">' +
@@ -361,7 +387,7 @@
                             'Esperando acreditación automática para levantar la barrera...' +
                         '</div>' +
                         '<div class="d-flex justify-content-between align-items-center pt-2 border-top">' +
-                            '<a href="' + data.urlCheckout + '" target="_blank" rel="noopener" class="small text-decoration-none text-muted">' +
+                            '<a id="cobroLinkMP" href="#" target="_blank" rel="noopener noreferrer" class="small text-decoration-none text-muted">' +
                                 '<i class="bi bi-box-arrow-up-right me-1"></i>Abrir enlace (Sandbox)' +
                             '</a>' +
                             '<button type="button" class="btn btn-outline-secondary btn-sm fw-semibold" onclick="resetearTotem()">' +
@@ -370,6 +396,14 @@
                         '</div>' +
                     '</div>' +
                 '</div>';
+
+            document.getElementById('cobroMensaje').textContent = data.mensaje || '';
+            document.getElementById('cobroPatenteLabel').textContent = 'Total a abonar (' + patente + ')';
+            document.getElementById('cobroMontoValor').textContent = '$ ' + data.monto;
+            const linkMP = document.getElementById('cobroLinkMP');
+            if (linkMP && typeof data.urlCheckout === 'string' && data.urlCheckout.startsWith('https://')) {
+                linkMP.href = data.urlCheckout;
+            }
 
             new QRious({
                 element: document.getElementById('canvasQrTotemMP'),

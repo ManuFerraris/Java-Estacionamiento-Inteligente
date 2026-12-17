@@ -36,6 +36,7 @@
                     </div>
                     <div class="card-body p-4">
                         <form action="<%= request.getContextPath() %>/mis-vehiculos-user" method="POST">
+                            <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
                             <input type="hidden" name="accion" value="agregar">
                             
                             <div class="mb-3">
@@ -57,7 +58,7 @@
                                         if (tipos != null && !tipos.isEmpty()) {
                                             for(TipoVehiculo tv : tipos) {
                                     %>
-                                        <option value="<%= tv.getNumero() %>"><%= tv.getNombre() %></option>
+                                        <option value="<%= tv.getNumero() %>"><%= HtmlEscapeUtil.escapeHtml(tv.getNombre()) %></option>
                                     <% 
                                             }
                                         } 
@@ -96,13 +97,14 @@
                                             for(Vehiculo v : misVehiculos) {
                                     %>
                                     <tr>
-                                        <td><span class="badge bg-dark fs-6 px-3 py-2 border border-secondary"><%= v.getPatente() %></span></td>
-                                        <td class="fw-bold text-secondary"><%= v.getDescripcion() %></td>
-                                        <td><%= v.getTipoVehiculo().getNombre() %></td>
+                                        <td><span class="badge bg-dark fs-6 px-3 py-2 border border-secondary"><%= HtmlEscapeUtil.escapeHtml(v.getPatente()) %></span></td>
+                                        <td class="fw-bold text-secondary"><%= HtmlEscapeUtil.escapeHtml(v.getDescripcion()) %></td>
+                                        <td><%= HtmlEscapeUtil.escapeHtml(v.getTipoVehiculo().getNombre()) %></td>
                                         <td class="text-end">
                                             <form action="<%= request.getContextPath() %>/mis-vehiculos-user" method="POST" class="d-inline">
+                                                <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
                                                 <input type="hidden" name="accion" value="eliminar">
-                                                <input type="hidden" name="patente" value="<%= v.getPatente() %>">
+                                                <input type="hidden" name="patente" value="<%= HtmlEscapeUtil.escapeHtml(v.getPatente()) %>">
                                                 <button type="submit" class="btn btn-outline-danger btn-sm" onclick="return confirm('¿Estás seguro de eliminar este vehículo?');">
                                                     <i class="bi bi-trash"></i> Eliminar
                                                 </button>
@@ -130,16 +132,23 @@
         </div>
     </div>
 
+    <div id="flashMensajesVehiculos"
+         data-error="<%= HtmlEscapeUtil.escapeHtml(error) %>"
+         data-exito="<%= HtmlEscapeUtil.escapeHtml(exito) %>"
+         class="d-none"></div>
+    <%
+        if (error != null) session.removeAttribute("error");
+        if (exito != null) session.removeAttribute("exito");
+    %>
+
     <script>
-        <% if (error != null) { %>
-            Swal.fire({ icon: 'error', title: 'Operación denegada', text: `<%= error %>` });
-            <% session.removeAttribute("error"); %>
-        <% } %>
-        
-        <% if (exito != null) { %>
-            Swal.fire({ icon: 'success', title: '¡Completado!', text: `<%= exito %>` });
-            <% session.removeAttribute("exito"); %>
-        <% } %>
+        const flashVeh = document.getElementById('flashMensajesVehiculos');
+        if (flashVeh && flashVeh.dataset.error) {
+            Swal.fire({ icon: 'error', title: 'Operación denegada', text: flashVeh.dataset.error });
+        }
+        if (flashVeh && flashVeh.dataset.exito) {
+            Swal.fire({ icon: 'success', title: '¡Completado!', text: flashVeh.dataset.exito });
+        }
     </script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>

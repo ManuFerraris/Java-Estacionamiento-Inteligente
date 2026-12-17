@@ -4,6 +4,7 @@ import java.io.IOException;
 
 import estacionamiento.domain.RolesUsuario;
 import estacionamiento.domain.Usuario;
+import estacionamiento.util.CsrfTokenUtil;
 
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
@@ -19,148 +20,231 @@ import jakarta.servlet.http.HttpSession;
 @WebFilter("/*")
 public class SeguridadFilter implements Filter {
 
-	@Override
+    private static final String CSP_POLICY =
+        "default-src 'self'; "
+        + "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://sdk.mercadopago.com; "
+        + "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+        + "font-src 'self' https://cdn.jsdelivr.net data:; "
+        + "img-src 'self' data: https:; "
+        + "connect-src 'self' https://api.mercadopago.com https://cdn.jsdelivr.net; "
+        + "frame-ancestors 'none'; "
+        + "base-uri 'self'; "
+        + "form-action 'self' https://www.mercadopago.com.ar https://sandbox.mercadopago.com.ar;";
+
+    @Override
     public void init(FilterConfig filterConfig) throws ServletException {
         // Inicialización del filtro si fuera necesaria
     }
-	
-	@Override
-	public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
-	        throws IOException, ServletException {
 
-	    HttpServletRequest req = (HttpServletRequest) request;
-	    HttpServletResponse res = (HttpServletResponse) response;
+    private void aplicarHeadersSeguridad(HttpServletRequest req, HttpServletResponse res, String path, boolean esAutenticado) {
+        res.setHeader("X-Content-Type-Options", "nosniff");
+        res.setHeader("X-Frame-Options", "DENY");
+        res.setHeader("Permissions-Policy", "geolocation=(), microphone=(), camera=()");
+        res.setHeader("Content-Security-Policy", CSP_POLICY);
 
-	    String uri = req.getRequestURI();
-	    String contextPath = req.getContextPath();
-	    String path = uri.substring(contextPath.length());
+        if ("/restablecer-clave".equals(path)) {
+            res.setHeader("Referrer-Policy", "no-referrer");
+        } else {
+            res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+        }
 
-	    // Recursos estáticos sin validación
-	    if (path.startsWith("/assets") || path.startsWith("/css") || path.startsWith("/js")
-	            || path.endsWith(".css") || path.endsWith(".js") || path.endsWith(".png") || path.endsWith(".ico")) {
-	        chain.doFilter(request, response);
-	        return;
-	    }
+        if (esAutenticado || "/restablecer-clave".equals(path)) {
+            res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+            res.setHeader("Pragma", "no-cache");
+        }
 
-	    // Rutas públicas (Webhook MP, Auth y Recuperación de clave)
-	    if (path.equals("/api/webhook-mp")
-	            || path.equals("/login")
-	            || path.equals("/registro")
-	            || path.equals("/recuperar-clave")
-	            || path.equals("/restablecer-clave")
-	            || path.equals("/")
-	            || path.isEmpty()
-	            || path.equals("/logout")) {
-	        chain.doFilter(request, response);
-	        return;
-	    }
+        String forwardedProto = req.getHeader("X-Forwarded-Proto");
+        boolean esHttps = req.isSecure()
+                || (forwardedProto != null && "https".equalsIgnoreCase(forwardedProto.split(",")[0].trim()));
+        if (esHttps) {
+            res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+        }
+    }
 
-	    boolean esRetornoPagoMP = path.equals("/api/pago-exito")
-	            || path.equals("/api/pago-pendiente")
-	            || path.equals("/api/pago-fallo");
+    private boolean esMetodoMutacion(String method) {
+        return "POST".equalsIgnoreCase(method)
+                || "PUT".equalsIgnoreCase(method)
+                || "DELETE".equalsIgnoreCase(method);
+    }
 
-	    // Validación de sesión para rutas privadas
-	    HttpSession session = req.getSession(false);
-	    Usuario usuarioLogueado = (session != null) ? (Usuario) session.getAttribute("usuarioLogueado") : null;
+    private void responderCsrfInvalido(HttpServletResponse res, String path) throws IOException {
+        if (path.startsWith("/api/")) {
+            res.setStatus(HttpServletResponse.SC_FORBIDDEN);
+            res.setContentType("application/json");
+            res.setCharacterEncoding("UTF-8");
+            res.getWriter().write("{\"error\": \"Token CSRF inválido o ausente.\"}");
+        } else {
+            res.sendError(HttpServletResponse.SC_FORBIDDEN, "Token CSRF inválido o sesión expirada. Recargá la página e intentá nuevamente.");
+        }
+    }
 
-	    if (usuarioLogueado == null) {
-	        if (path.startsWith("/api/") && !esRetornoPagoMP) {
-	            res.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-	            res.setContentType("application/json");
-	            res.setCharacterEncoding("UTF-8");
-	            res.getWriter().write("{\"error\": \"Sesión expirada o no autorizada.\"}");
-	        } else {
-	            res.sendRedirect(contextPath + "/login");
-	        }
-	        return;
-	    }
+    @Override
+    public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
+            throws IOException, ServletException {
 
-	    // Control de permisos por rol (política fail-closed: toda ruta no listada es denegada)
-	    RolesUsuario rolUsuario = usuarioLogueado.getRol();
+        HttpServletRequest req = (HttpServletRequest) request;
+        HttpServletResponse res = (HttpServletResponse) response;
 
-	    if (esRetornoPagoMP) {
-	        if (rolUsuario == RolesUsuario.CLIENTE) {
-	            chain.doFilter(request, response);
-	        } else {
-	            res.sendError(HttpServletResponse.SC_FORBIDDEN, "Retorno de pago exclusivo para clientes.");
-	        }
-	        return;
-	    }
+        String uri = req.getRequestURI();
+        String contextPath = req.getContextPath();
+        String path = (contextPath != null && !contextPath.isEmpty() && uri.startsWith(contextPath))
+                ? uri.substring(contextPath.length())
+                : uri;
 
-	    boolean esRutaSoloAdmin = path.equals("/padron-morosidad-oficina")
-	            || path.equals("/reporte-demanda-oficina")
-	            || path.equals("/reporte-financiero-oficina");
+        // Recursos estáticos sin validación de sesión ni CSRF
+        if (path.startsWith("/assets") || path.startsWith("/css") || path.startsWith("/js")
+                || path.endsWith(".css") || path.endsWith(".js") || path.endsWith(".png") || path.endsWith(".ico")) {
+            aplicarHeadersSeguridad(req, res, path, false);
+            chain.doFilter(request, response);
+            return;
+        }
 
-	    if (esRutaSoloAdmin) {
-	        if (rolUsuario == RolesUsuario.ADMIN) {
-	            chain.doFilter(request, response);
-	        } else {
-	            res.sendError(HttpServletResponse.SC_FORBIDDEN, "Acceso exclusivo para administradores.");
-	        }
-	        return;
-	    }
+        // Excepción explícita para Webhook de Mercado Pago (autenticado vía HMAC-SHA256)
+        if ("/api/webhook-mp".equals(path)) {
+            aplicarHeadersSeguridad(req, res, path, false);
+            chain.doFilter(request, response);
+            return;
+        }
 
-	    boolean esRutaOficina = path.equals("/dashboard-oficina")
-	            || path.equals("/beneficios-oficina")
-	            || path.equals("/cocheras-oficina")
-	            || path.equals("/pagos-suscripciones-oficina")
-	            || path.equals("/preciosHistoricos-oficina")
-	            || path.equals("/preciosHistoricosTV-oficina")
-	            || path.equals("/reportes-oficina")
-	            || path.equals("/suscripciones-oficina")
-	            || path.equals("/tipoPlanes-oficina")
-	            || path.equals("/tiposVehiculo-oficina")
-	            || path.equals("/usuarios")
-	            || path.equals("/tipoEstadia")
-	            || path.equals("/LugarServlet");
+        HttpSession sessionExistente = req.getSession(false);
+        Usuario usuarioLogueado = (sessionExistente != null)
+                ? (Usuario) sessionExistente.getAttribute("usuarioLogueado")
+                : null;
 
-	    if (esRutaOficina) {
-	        if (rolUsuario == RolesUsuario.ADMIN || rolUsuario == RolesUsuario.TRABAJADOR) {
-	            chain.doFilter(request, response);
-	        } else {
-	            res.sendError(HttpServletResponse.SC_FORBIDDEN, "No tienes permisos administrativos para acceder a esta área municipal.");
-	        }
-	        return;
-	    }
+        aplicarHeadersSeguridad(req, res, path, usuarioLogueado != null);
 
-	    boolean esRutaEncargado = path.equals("/panel-encargado")
-	            || path.equals("/cupos-cochera-encargado")
-	            || path.equals("/terminal-barrera")
-	            || path.equals("/api/control-barrera");
+        // Validación CSRF en tiempo constante para toda petición que muta estado (POST/PUT/DELETE)
+        if (esMetodoMutacion(req.getMethod())) {
+            if (!CsrfTokenUtil.validarPeticion(req)) {
+                responderCsrfInvalido(res, path);
+                return;
+            }
+        }
 
-	    if (esRutaEncargado) {
-	        if (rolUsuario == RolesUsuario.ENCARGADO || rolUsuario == RolesUsuario.ADMIN) {
-	            chain.doFilter(request, response);
-	        } else {
-	            res.sendError(HttpServletResponse.SC_FORBIDDEN, "Esta vista es exclusiva para los encargados operativos de cochera.");
-	        }
-	        return;
-	    }
+        // Rutas públicas (Auth, Recuperación de clave y Logout POST)
+        boolean esRutaPublica = path.equals("/login")
+                || path.equals("/registro")
+                || path.equals("/recuperar-clave")
+                || path.equals("/restablecer-clave")
+                || path.equals("/")
+                || path.isEmpty()
+                || path.equals("/logout");
 
-	    boolean esRutaCliente = path.equals("/inicio-user")
-	            || path.equals("/mis-reservas-user")
-	            || path.equals("/mis-suscripciones-user")
-	            || path.equals("/mis-vehiculos-user")
-	            || path.equals("/perfil-user");
+        if (esRutaPublica) {
+            // Garantizamos token CSRF disponible para formularios públicos en GET
+            if ("GET".equalsIgnoreCase(req.getMethod()) && !"/logout".equals(path)) {
+                HttpSession sesionPublica = req.getSession(true);
+                req.setAttribute(CsrfTokenUtil.SESSION_ATTR, CsrfTokenUtil.obtenerOCrearToken(sesionPublica));
+            }
+            chain.doFilter(request, response);
+            return;
+        }
 
-	    if (esRutaCliente) {
-	        if (rolUsuario == RolesUsuario.CLIENTE) {
-	            chain.doFilter(request, response);
-	        } else {
-	            res.sendError(HttpServletResponse.SC_FORBIDDEN, "Esta vista es exclusiva para la aplicación de clientes.");
-	        }
-	        return;
-	    }
+        boolean esRetornoPagoMP = path.equals("/api/pago-exito")
+                || path.equals("/api/pago-pendiente")
+                || path.equals("/api/pago-fallo");
 
-	    // Fail-closed: cualquier ruta no registrada explícitamente queda denegada
-	    if (path.startsWith("/api/")) {
-	        res.setStatus(HttpServletResponse.SC_FORBIDDEN);
-	        res.setContentType("application/json");
-	        res.setCharacterEncoding("UTF-8");
-	        res.getWriter().write("{\"error\": \"Acceso denegado.\"}");
-	    } else {
-	        res.sendError(HttpServletResponse.SC_FORBIDDEN, "Acceso denegado.");
-	    }
-	}
+        // Validación de sesión para rutas privadas
+        if (usuarioLogueado == null) {
+            if (path.startsWith("/api/") && !esRetornoPagoMP) {
+                res.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                res.setContentType("application/json");
+                res.setCharacterEncoding("UTF-8");
+                res.getWriter().write("{\"error\": \"Sesión expirada o no autorizada.\"}");
+            } else {
+                res.sendRedirect(contextPath + "/login");
+            }
+            return;
+        }
 
+        // Aseguramos token CSRF en toda sesión autenticada
+        req.setAttribute(CsrfTokenUtil.SESSION_ATTR, CsrfTokenUtil.obtenerOCrearToken(sessionExistente));
+
+        // Control de permisos por rol (política fail-closed: toda ruta no listada es denegada)
+        RolesUsuario rolUsuario = usuarioLogueado.getRol();
+
+        if (esRetornoPagoMP) {
+            if (rolUsuario == RolesUsuario.CLIENTE) {
+                chain.doFilter(request, response);
+            } else {
+                res.sendError(HttpServletResponse.SC_FORBIDDEN, "Retorno de pago exclusivo para clientes.");
+            }
+            return;
+        }
+
+        boolean esRutaSoloAdmin = path.equals("/padron-morosidad-oficina")
+                || path.equals("/reporte-demanda-oficina")
+                || path.equals("/reporte-financiero-oficina");
+
+        if (esRutaSoloAdmin) {
+            if (rolUsuario == RolesUsuario.ADMIN) {
+                chain.doFilter(request, response);
+            } else {
+                res.sendError(HttpServletResponse.SC_FORBIDDEN, "Acceso exclusivo para administradores.");
+            }
+            return;
+        }
+
+        boolean esRutaOficina = path.equals("/dashboard-oficina")
+                || path.equals("/beneficios-oficina")
+                || path.equals("/cocheras-oficina")
+                || path.equals("/pagos-suscripciones-oficina")
+                || path.equals("/preciosHistoricos-oficina")
+                || path.equals("/preciosHistoricosTV-oficina")
+                || path.equals("/reportes-oficina")
+                || path.equals("/suscripciones-oficina")
+                || path.equals("/tipoPlanes-oficina")
+                || path.equals("/tiposVehiculo-oficina")
+                || path.equals("/usuarios")
+                || path.equals("/tipoEstadia")
+                || path.equals("/LugarServlet");
+
+        if (esRutaOficina) {
+            if (rolUsuario == RolesUsuario.ADMIN || rolUsuario == RolesUsuario.TRABAJADOR) {
+                chain.doFilter(request, response);
+            } else {
+                res.sendError(HttpServletResponse.SC_FORBIDDEN, "No tienes permisos administrativos para acceder a esta área municipal.");
+            }
+            return;
+        }
+
+        boolean esRutaEncargado = path.equals("/panel-encargado")
+                || path.equals("/cupos-cochera-encargado")
+                || path.equals("/terminal-barrera")
+                || path.equals("/api/control-barrera");
+
+        if (esRutaEncargado) {
+            if (rolUsuario == RolesUsuario.ENCARGADO || rolUsuario == RolesUsuario.ADMIN) {
+                chain.doFilter(request, response);
+            } else {
+                res.sendError(HttpServletResponse.SC_FORBIDDEN, "Esta vista es exclusiva para los encargados operativos de cochera.");
+            }
+            return;
+        }
+
+        boolean esRutaCliente = path.equals("/inicio-user")
+                || path.equals("/mis-reservas-user")
+                || path.equals("/mis-suscripciones-user")
+                || path.equals("/mis-vehiculos-user")
+                || path.equals("/perfil-user");
+
+        if (esRutaCliente) {
+            if (rolUsuario == RolesUsuario.CLIENTE) {
+                chain.doFilter(request, response);
+            } else {
+                res.sendError(HttpServletResponse.SC_FORBIDDEN, "Esta vista es exclusiva para la aplicación de clientes.");
+            }
+            return;
+        }
+
+        // Fail-closed: cualquier ruta no registrada explícitamente queda denegada
+        if (path.startsWith("/api/")) {
+            res.setStatus(HttpServletResponse.SC_FORBIDDEN);
+            res.setContentType("application/json");
+            res.setCharacterEncoding("UTF-8");
+            res.getWriter().write("{\"error\": \"Acceso denegado.\"}");
+        } else {
+            res.sendError(HttpServletResponse.SC_FORBIDDEN, "Acceso denegado.");
+        }
+    }
 }

@@ -29,6 +29,7 @@
                     </div>
                     <div class="card-body">
                         <form action="<%= request.getContextPath() %>/pagos-suscripciones-oficina" method="POST" id="formCobro">
+                            <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
                             <input type="hidden" name="accion" value="cobrar">
                             
                             <!-- Clave autoincremental única -->
@@ -105,8 +106,8 @@
                                 %>
                                             <tr class="fila-pago <%= claseEstado %>">
                                                 <td class="ps-3">
-                                                    <span class="fw-semibold text-dark d-block"><%= nombreCliente %></span>
-                                                    <small class="text-primary fw-bold"><%= nombrePlan %></small>
+                                                    <span class="fw-semibold text-dark d-block"><%= HtmlEscapeUtil.escapeHtml(nombreCliente) %></span>
+                                                    <small class="text-primary fw-bold"><%= HtmlEscapeUtil.escapeHtml(nombrePlan) %></small>
                                                 </td>
                                                 <td><small class="text-muted"><%= fechaEmiVisual %></small></td>
                                                 <td class="fw-bold text-success">$<%= p.getMonto() %></td>
@@ -126,14 +127,18 @@
                                                     <div class="d-flex justify-content-center gap-2">
                                                         <% if (p.getEstado() == EstadoPago.PENDIENTE) { %>
                                                             <!-- Botón Iniciar Cobro -->
-                                                            <button type="button" class="btn btn-success btn-sm" 
+                                                            <button type="button" class="btn btn-success btn-sm btn-preparar-cobro" 
                                                                     title="Registrar Cobro"
-                                                                    onclick="prepararCobro('<%= idPago %>', '<%= nombreCliente.replace("'", "\\'") %>', '<%= nombrePlan.replace("'", "\\'") %>', '<%= p.getMonto() %>')">
+                                                                    data-id="<%= idPago %>"
+                                                                    data-cliente="<%= HtmlEscapeUtil.escapeHtml(nombreCliente) %>"
+                                                                    data-plan="<%= HtmlEscapeUtil.escapeHtml(nombrePlan) %>"
+                                                                    data-monto="<%= p.getMonto() %>">
                                                                 <i class="bi bi-currency-dollar"></i> Cobrar
                                                             </button>
                                                             
                                                             <!-- Botón Anular (Baja lógica del comprobante) -->
                                                             <form action="<%= request.getContextPath() %>/pagos-suscripciones-oficina" method="POST" class="m-0">
+                                                                <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
                                                                 <input type="hidden" name="accion" value="anular">
                                                                 <!-- Solo mandamos el ID único -->
                                                                 <input type="hidden" name="idPagoSuscripcion" value="<%= idPago %>">
@@ -176,6 +181,11 @@
         String exito = (String) request.getAttribute("exito");
     %>
     
+    <div id="flashMensajesPagosOfi"
+         data-error="<%= HtmlEscapeUtil.escapeHtml(error) %>"
+         data-exito="<%= HtmlEscapeUtil.escapeHtml(exito) %>"
+         class="d-none"></div>
+
     <script>
         // La función JS ahora solo recibe el ID autoincremental
         function prepararCobro(idPago, cliente, plan, monto) {
@@ -225,23 +235,29 @@
             }
         }
 
-        <% if (error != null && !error.isEmpty()) { %>
+        document.querySelectorAll('.btn-preparar-cobro').forEach(btn => {
+            btn.addEventListener('click', () => {
+                prepararCobro(btn.dataset.id, btn.dataset.cliente || '', btn.dataset.plan || '', btn.dataset.monto || '');
+            });
+        });
+
+        const flashPagos = document.getElementById('flashMensajesPagosOfi');
+        if (flashPagos && flashPagos.dataset.error) {
             Swal.fire({
                 icon: 'error',
                 title: 'Error en el cobro',
-                text: `<%= error %>`,
+                text: flashPagos.dataset.error,
                 confirmButtonColor: '#d33'
             });
-        <% } %>
-
-        <% if (exito != null && !exito.isEmpty()) { %>
+        }
+        if (flashPagos && flashPagos.dataset.exito) {
             Swal.fire({
                 icon: 'success',
                 title: '¡Operación Exitosa!',
-                text: `<%= exito %>`,
+                text: flashPagos.dataset.exito,
                 confirmButtonColor: '#198754'
             });
-        <% } %>
+        }
     </script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>

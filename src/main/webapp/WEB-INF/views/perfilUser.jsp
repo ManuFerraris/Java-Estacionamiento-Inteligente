@@ -26,6 +26,7 @@
         %>
 
         <form action="<%= request.getContextPath() %>/perfil-user" method="POST" id="formPerfil">
+            <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
             <div class="row g-4">
                 
                 <!-- COLUMNA IZQUIERDA: Datos Personales -->
@@ -39,28 +40,28 @@
                             <div class="row mb-3">
                                 <div class="col-md-6">
                                     <label class="form-label text-muted small fw-bold">Nombre</label>
-                                    <input type="text" class="form-control" name="nombre" value="<%= u.getNombre() %>" required>
+                                    <input type="text" class="form-control" name="nombre" value="<%= HtmlEscapeUtil.escapeHtml(u.getNombre()) %>" required>
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label text-muted small fw-bold">Apellido</label>
-                                    <input type="text" class="form-control" name="apellido" value="<%= u.getApellido() %>" required>
+                                    <input type="text" class="form-control" name="apellido" value="<%= HtmlEscapeUtil.escapeHtml(u.getApellido()) %>" required>
                                 </div>
                             </div>
 
                             <div class="row mb-3">
                                 <div class="col-md-6">
                                     <label class="form-label text-muted small fw-bold">Correo Electrónico</label>
-                                    <input type="email" class="form-control" name="mail" value="<%= u.getMail() %>" required>
+                                    <input type="email" class="form-control" name="mail" value="<%= HtmlEscapeUtil.escapeHtml(u.getMail()) %>" required>
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label text-muted small fw-bold">Teléfono</label>
-                                    <input type="tel" class="form-control" name="numeroTelefono" value="<%= u.getNumeroTelefono() %>" required>
+                                    <input type="tel" class="form-control" name="numeroTelefono" value="<%= HtmlEscapeUtil.escapeHtml(u.getNumeroTelefono()) %>" required>
                                 </div>
                             </div>
 
                             <div class="mb-3">
                                 <label class="form-label text-muted small fw-bold">Dirección</label>
-                                <input type="text" class="form-control" name="direccion" value="<%= u.getDireccion() %>" required>
+                                <input type="text" class="form-control" name="direccion" value="<%= HtmlEscapeUtil.escapeHtml(u.getDireccion()) %>" required>
                             </div>
 
                         </div>
@@ -77,7 +78,7 @@
                             
                             <div class="mb-3">
                                 <label class="form-label text-muted small fw-bold">Nombre de Usuario</label>
-                                <input type="text" class="form-control bg-light" value="<%= u.getNombreUsuario() %>" readonly disabled>
+                                <input type="text" class="form-control bg-light" value="<%= HtmlEscapeUtil.escapeHtml(u.getNombreUsuario()) %>" readonly disabled>
                                 <div class="form-text">El nombre de usuario no puede ser modificado.</div>
                             </div>
 
@@ -108,6 +109,15 @@
         </form>
     </div>
 
+    <div id="flashMensajesPerfil"
+         data-error="<%= HtmlEscapeUtil.escapeHtml(error) %>"
+         data-exito="<%= HtmlEscapeUtil.escapeHtml(exito) %>"
+         class="d-none"></div>
+    <%
+        if (error != null) session.removeAttribute("error");
+        if (exito != null) session.removeAttribute("exito");
+    %>
+
     <!-- Script de validación Frontend y Alertas Flash -->
     <script>
         document.getElementById('formPerfil').addEventListener('submit', function(event) {
@@ -120,15 +130,13 @@
             }
         });
 
-        <% if (error != null) { %>
-            Swal.fire({ icon: 'error', title: 'Oops...', text: '<%= error %>' });
-            <% session.removeAttribute("error"); %>
-        <% } %>
-        
-        <% if (exito != null) { %>
-            Swal.fire({ icon: 'success', title: '¡Actualizado!', text: '<%= exito %>' });
-            <% session.removeAttribute("exito"); %>
-        <% } %>
+        const flashPerfil = document.getElementById('flashMensajesPerfil');
+        if (flashPerfil && flashPerfil.dataset.error) {
+            Swal.fire({ icon: 'error', title: 'Oops...', text: flashPerfil.dataset.error });
+        }
+        if (flashPerfil && flashPerfil.dataset.exito) {
+            Swal.fire({ icon: 'success', title: '¡Actualizado!', text: flashPerfil.dataset.exito });
+        }
     </script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>

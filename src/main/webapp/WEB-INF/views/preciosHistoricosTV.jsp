@@ -28,6 +28,7 @@
                     </div>
                     <div class="card-body">
                        <form action="<%= request.getContextPath() %>/preciosHistoricosTV-oficina" method="POST" id="formPrecio">
+                            <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
                             <input type="hidden" name="accion" id="accionForm" value="crear">
                             
                             <!-- Claves compuestas para edición -->
@@ -44,7 +45,7 @@
                            				 if (listaTiposVehiculo != null) {
                            					 for (TipoVehiculo tipoVehiculo : listaTiposVehiculo) {
                                     %>
-                                               <option value="<%= tipoVehiculo.getNumero() %>"><%= tipoVehiculo.getNombre() %></option>
+                                               <option value="<%= tipoVehiculo.getNumero() %>"><%= HtmlEscapeUtil.escapeHtml(tipoVehiculo.getNombre()) %></option>
                                     <% 
                                             }
                                         } 
@@ -123,17 +124,19 @@
                                 %>
                                             <tr class="fila-precio" data-tipo-vehiculo="<%= numeroTipoVehiculo %>">
                                                 <td class="ps-3 fw-bold text-primary">
-                                                   <%= ph.getTipoVehiculo() != null
-      										  ? ph.getTipoVehiculo().getNombre(): "Sin Tipo de Vehículo" %>
+                                                   <%= HtmlEscapeUtil.escapeHtml(ph.getTipoVehiculo() != null
+      										  ? ph.getTipoVehiculo().getNombre(): "Sin Tipo de Vehículo") %>
                                                 </td>
                                                 <td><i class="bi bi-calendar-event me-2 text-muted"></i><%= fechaVisual %></td>
                                                 <td class="fw-semibold text-success">$<%= ph.getPrecio() %></td>
                                                 <td>
                                                     <div class="d-flex justify-content-center gap-2">
                                                         <!-- Botón Editar -->
-                                                        <button type="button" class="btn btn-warning btn-sm text-dark"
+                                                        <button type="button" class="btn btn-warning btn-sm text-dark btn-editar-precio-tv"
         														title="Corregir Precio"
-       															onclick="cargarDatosEdicion('<%= numeroTipoVehiculo %>', '<%= fechaIso %>', '<%= ph.getPrecio() %>')">
+        														data-tipo="<%= numeroTipoVehiculo %>"
+        														data-fecha="<%= HtmlEscapeUtil.escapeHtml(fechaIso) %>"
+        														data-precio="<%= ph.getPrecio() %>">
 																<i class="bi bi-pencil-square"></i>
 
 														</button>
@@ -143,6 +146,7 @@
 																method="POST"
 																class="m-0">
 
+    													<input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
     													<input type="hidden" name="accion" value="eliminar">
 
 													    <input type="hidden"
@@ -196,6 +200,9 @@
 	    if (error != null) session.removeAttribute("error");
 	    if (exito != null) session.removeAttribute("exito");
     %>
+    <div id="flashPreciosTV" class="d-none"
+         data-error="<%= HtmlEscapeUtil.escapeHtml(error) %>"
+         data-exito="<%= HtmlEscapeUtil.escapeHtml(exito) %>"></div>
     
     <script>
         function cargarDatosEdicion(numeroTipoVehiculo, fechaIso, precio) {
@@ -280,23 +287,32 @@
     document.getElementById('numeroTipoVehiculo').disabled = false;
 		});
     
-        <% if (error != null && !error.isEmpty()) { %>
-            Swal.fire({
-                icon: 'error',
-                title: 'Hubo un problema',
-                text: `<%= error %>`,
-                confirmButtonColor: '#d33'
+        document.querySelectorAll('.btn-editar-precio-tv').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                cargarDatosEdicion(this.dataset.tipo, this.dataset.fecha, this.dataset.precio);
             });
-        <% } %>
+        });
 
-        <% if (exito != null && !exito.isEmpty()) { %>
-            Swal.fire({
-                icon: 'success',
-                title: '¡Operación Exitosa!',
-                text: `<%= exito %>`,
-                confirmButtonColor: '#198754'
-            });
-        <% } %>
+        (function() {
+            var flash = document.getElementById('flashPreciosTV');
+            if (!flash) return;
+            if (flash.dataset.error) {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Hubo un problema',
+                    text: flash.dataset.error,
+                    confirmButtonColor: '#d33'
+                });
+            }
+            if (flash.dataset.exito) {
+                Swal.fire({
+                    icon: 'success',
+                    title: '¡Operación Exitosa!',
+                    text: flash.dataset.exito,
+                    confirmButtonColor: '#198754'
+                });
+            }
+        })();
     </script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>

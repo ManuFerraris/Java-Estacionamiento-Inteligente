@@ -1,4 +1,6 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8"%>
+<%@ page import="estacionamiento.util.HtmlEscapeUtil" %>
+<%@ page import="estacionamiento.util.CsrfTokenUtil" %>
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -25,12 +27,13 @@
                         </div>
 
                         <% if (error != null) { %>
-                            <div class="alert alert-danger small rounded-3"><%= error %></div>
+                            <div class="alert alert-danger small rounded-3"><%= HtmlEscapeUtil.escapeHtml(error) %></div>
                         <% } %>
 
                         <% if (Boolean.TRUE.equals(tokenValido)) { %>
                             <form action="<%= request.getContextPath() %>/restablecer-clave" method="POST">
-                                <input type="hidden" name="token" value="<%= token %>">
+                                <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
+                                <input type="hidden" name="token" value="<%= HtmlEscapeUtil.escapeHtml(token) %>">
 
                                 <div class="mb-3">
                                     <label class="form-label small fw-bold text-muted">Nueva contraseña</label>

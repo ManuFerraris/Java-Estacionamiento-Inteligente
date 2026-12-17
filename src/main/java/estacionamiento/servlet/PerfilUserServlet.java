@@ -6,6 +6,7 @@ import estacionamiento.domain.Usuario;
 import estacionamiento.repository.mysql.UsuarioRepositoryMySQL;
 import estacionamiento.service.UsuarioService;
 import estacionamiento.util.AppLogger;
+import estacionamiento.util.CsrfTokenUtil;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -67,9 +68,10 @@ public class PerfilUserServlet extends HttpServlet {
 
             usuarioService.actualizar(usuarioLogueado.getNumero(), usuarioEditado);
 
-            // Si el usuario cambió su contraseña, rotamos el ID de sesión (SEC-09)
+            // Si el usuario cambió su contraseña, rotamos el ID de sesión y el token CSRF (SEC-09/SEC-02)
             if (nuevaContrasenia != null && !nuevaContrasenia.trim().isEmpty()) {
                 request.changeSessionId();
+                CsrfTokenUtil.rotarToken(session);
             }
 
             usuarioLogueado.setNombre(usuarioEditado.getNombre());

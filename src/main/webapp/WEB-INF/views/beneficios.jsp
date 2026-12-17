@@ -59,6 +59,8 @@
                               method="POST"
                               id="formBeneficio">
 
+                            <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
+
                             <input type="hidden"
                                    name="accion"
                                    id="accionForm"
@@ -100,7 +102,7 @@
                                     %>
 
                                         <option value="<%= plan.getCodigo() %>">
-                                            <%= plan.getNombre() %>
+                                            <%= HtmlEscapeUtil.escapeHtml(plan.getNombre()) %>
                                         </option>
 
                                     <%
@@ -196,9 +198,9 @@
                                     <tr>
 
                                         <td class="ps-3 fw-bold text-primary">
-                                            <%= b.getTipoPlan() != null
+                                            <%= HtmlEscapeUtil.escapeHtml(b.getTipoPlan() != null
                                                 ? b.getTipoPlan().getNombre()
-                                                : "Sin Plan" %>
+                                                : "Sin Plan") %>
                                         </td>
 
                                         <td class="fw-semibold text-secondary">
@@ -206,13 +208,13 @@
                                         </td>
 
                                         <td>
-                                            <span title="<%= escaparAtributo(b.getDescripcion()) %>">
+                                            <span title="<%= HtmlEscapeUtil.escapeHtml(b.getDescripcion()) %>">
 
-                                                <%= b.getDescripcion() != null &&
+                                                <%= HtmlEscapeUtil.escapeHtml(b.getDescripcion() != null &&
                                                     b.getDescripcion().length() > 50
                                                     ? b.getDescripcion().substring(0, 47) + "..."
                                                     : (b.getDescripcion() != null
-                                                        ? b.getDescripcion() : "-") %>
+                                                        ? b.getDescripcion() : "-")) %>
 
                                             </span>
                                         </td>
@@ -260,6 +262,8 @@
                                                           method="POST"
                                                           class="m-0">
 
+                                                        <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
+
                                                         <input type="hidden"
                                                                name="accion"
                                                                value="altaLogica">
@@ -289,6 +293,8 @@
                                                     <form action="<%= request.getContextPath() %>/beneficios-oficina"
                                                           method="POST"
                                                           class="m-0">
+
+                                                        <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
 
                                                         <input type="hidden"
                                                                name="accion"
@@ -467,27 +473,32 @@
 
     </script>
 
-    <% if (error != null && !error.isEmpty()) { %>
-        <script>
-            Swal.fire({
-                icon: 'error',
-                title: 'Hubo un problema',
-                text: '<%= escaparAtributo(error) %>',
-                confirmButtonColor: '#d33'
-            });
-        </script>
-    <% } %>
+    <div id="flashBeneficios" class="d-none"
+         data-error="<%= HtmlEscapeUtil.escapeHtml(error) %>"
+         data-exito="<%= HtmlEscapeUtil.escapeHtml(exito) %>"></div>
 
-    <% if (exito != null && !exito.isEmpty()) { %>
-        <script>
-            Swal.fire({
-                icon: 'success',
-                title: '¡Operación Exitosa!',
-                text: '<%= escaparAtributo(exito) %>',
-                confirmButtonColor: '#198754'
-            });
-        </script>
-    <% } %>
+    <script>
+        (function() {
+            var flash = document.getElementById('flashBeneficios');
+            if (!flash) return;
+            if (flash.dataset.error) {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Hubo un problema',
+                    text: flash.dataset.error,
+                    confirmButtonColor: '#d33'
+                });
+            }
+            if (flash.dataset.exito) {
+                Swal.fire({
+                    icon: 'success',
+                    title: '¡Operación Exitosa!',
+                    text: flash.dataset.exito,
+                    confirmButtonColor: '#198754'
+                });
+            }
+        })();
+    </script>
 	<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>

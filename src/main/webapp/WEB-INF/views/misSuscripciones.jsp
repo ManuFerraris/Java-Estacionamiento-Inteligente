@@ -77,7 +77,7 @@
                         %>
 
                             <h3 class="fw-bold text-dark mb-1">
-                                <%= activa.getTipoPlan().getNombre() %>
+                                <%= HtmlEscapeUtil.escapeHtml(activa.getTipoPlan().getNombre()) %>
                             </h3>
 
                             <p class="text-muted mb-3">
@@ -94,11 +94,11 @@
                                         <i class="bi bi-p-square-fill me-1"></i>Box Mensual Garantizado
                                     </div>
                                     <div class="fw-bold text-dark mt-1">
-                                        <%= activa.getCocheraFija().getNombre() %>
+                                        <%= HtmlEscapeUtil.escapeHtml(activa.getCocheraFija().getNombre()) %>
                                     </div>
                                     <div class="small text-muted mb-2">
                                         Box #<%= activa.getLugarFijo().getCodigo() %> · Piso <%= activa.getLugarFijo().getNumeroPiso() %>
-                                        (<%= activa.getLugarFijo().getDescripcion() %>)
+                                        (<%= HtmlEscapeUtil.escapeHtml(activa.getLugarFijo().getDescripcion()) %>)
                                     </div>
                                     <button type="button"
                                             class="btn btn-sm w-100 fw-bold text-white"
@@ -117,11 +117,12 @@
                                         <i class="bi bi-calendar-event me-1"></i>Cambio programado
                                     </div>
                                     <p class="mb-2">
-                                        Pasarás al plan <strong><%= activa.getTipoPlanSiguiente().getNombre() %></strong>
+                                        Pasarás al plan <strong><%= HtmlEscapeUtil.escapeHtml(activa.getTipoPlanSiguiente().getNombre()) %></strong>
                                         el <strong><%= activa.getFechaHasta().toLocalDate() %></strong>.
                                         Mantenés tus beneficios actuales hasta esa fecha.
                                     </p>
                                     <form action="<%= request.getContextPath() %>/mis-suscripciones-user" method="POST" class="m-0">
+                                        <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
                                         <input type="hidden" name="accion" value="cancelarDowngrade">
                                         <button type="submit"
                                                 class="btn btn-outline-danger btn-sm w-100 fw-semibold"
@@ -168,13 +169,14 @@
                             <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
 
                                 <div>
-                                    <h6 class="mb-0 fw-bold"><%= nombrePlan %></h6>
+                                    <h6 class="mb-0 fw-bold"><%= HtmlEscapeUtil.escapeHtml(nombrePlan) %></h6>
                                     <small class="text-muted">$ <%= p.getMonto() %></small>
                                 </div>
 
                                 <form action="<%= request.getContextPath() %>/mis-suscripciones-user"
                                       method="POST" class="m-0">
 
+                                    <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
                                     <input type="hidden" name="accion" value="pagar">
                                     <input type="hidden" name="idPagoSuscripcion" value="<%= p.getId() %>">
 
@@ -260,7 +262,7 @@
                                             <div class="text-center mb-3">
 
                                                 <h5 class="fw-bold text-primary mb-1">
-                                                    <%= plan.getNombre() %>
+                                                    <%= HtmlEscapeUtil.escapeHtml(plan.getNombre()) %>
                                                 </h5>
 
                                                 <% if (plan.isIncluyeBoxMensual()) { %>
@@ -276,7 +278,7 @@
                                                 <% } %>
 
                                                 <p class="text-muted small mb-0">
-                                                    <%= plan.getDetalle() %>
+                                                    <%= HtmlEscapeUtil.escapeHtml(plan.getDetalle()) %>
                                                 </p>
 
                                             </div>
@@ -298,7 +300,7 @@
 
                                                         <li class="mb-2 text-muted d-flex align-items-start">
                                                             <i class="bi bi-check-circle-fill text-success me-2 mt-1"></i>
-                                                            <span><%= beneficio.getDescripcion() %></span>
+                                                            <span><%= HtmlEscapeUtil.escapeHtml(beneficio.getDescripcion()) %></span>
                                                         </li>
 
                                                     <%
@@ -361,14 +363,15 @@
                                                 }
                                             %>
                                                 <form action="<%= request.getContextPath() %>/mis-suscripciones-user"
-                                                      method="POST" class="mt-auto">
+                                                      method="POST" class="mt-auto form-confirmar-plan"
+                                                      data-confirm="<%= HtmlEscapeUtil.escapeHtml(textoConfirm) %>">
 
+                                                    <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
                                                     <input type="hidden" name="accion" value="contratar">
                                                     <input type="hidden" name="codigoPlan" value="<%= plan.getCodigo() %>">
 
                                                     <button type="submit"
-                                                            class="btn <%= claseBoton %> w-100 fw-bold"
-                                                            onclick="return confirm('<%= textoConfirm %>');">
+                                                            class="btn <%= claseBoton %> w-100 fw-bold">
 
                                                         <i class="bi <%= iconoBoton %> me-2"></i><%= textoBoton %>
 
@@ -426,7 +429,7 @@
                     <div class="modal-body p-4 text-center">
                         <p class="small text-muted mb-2">
                             Presentá este pase en el tótem de barrera o en cabina para ingreso y egreso libre en
-                            <strong><%= activa.getCocheraFija().getNombre() %></strong> (Box #<%= activa.getLugarFijo().getCodigo() %>).
+                            <strong><%= HtmlEscapeUtil.escapeHtml(activa.getCocheraFija().getNombre()) %></strong> (Box #<%= activa.getLugarFijo().getCodigo() %>).
                         </p>
 
                         <% if (misVehiculos != null && !misVehiculos.isEmpty()) { %>
@@ -434,7 +437,7 @@
                                 <label for="selectPatenteQrMensual" class="form-label small fw-bold text-secondary">Vehículo registrado:</label>
                                 <select id="selectPatenteQrMensual" class="form-select form-select-sm" onchange="generarQrMensualista()">
                                     <% for (Vehiculo v : misVehiculos) { %>
-                                        <option value="<%= v.getPatente() %>"><%= v.getPatente() %><%= (v.getDescripcion() != null && !v.getDescripcion().isEmpty()) ? " - " + v.getDescripcion() : "" %></option>
+                                        <option value="<%= HtmlEscapeUtil.escapeHtml(v.getPatente()) %>"><%= HtmlEscapeUtil.escapeHtml(v.getPatente()) %><%= (v.getDescripcion() != null && !v.getDescripcion().isEmpty()) ? " - " + HtmlEscapeUtil.escapeHtml(v.getDescripcion()) : "" %></option>
                                     <% } %>
                                 </select>
                             </div>
@@ -453,7 +456,23 @@
         </div>
     <% } %>
 
+    <div id="flashMensajesSusc"
+         data-error="<%= HtmlEscapeUtil.escapeHtml(error) %>"
+         data-exito="<%= HtmlEscapeUtil.escapeHtml(exito) %>"
+         class="d-none"></div>
+    <%
+        if (error != null) session.removeAttribute("error");
+        if (exito != null) session.removeAttribute("exito");
+    %>
+
     <script>
+        document.querySelectorAll('.form-confirmar-plan').forEach(form => {
+            form.addEventListener('submit', (e) => {
+                const msg = form.dataset.confirm || '¿Confirmás esta operación?';
+                if (!confirm(msg)) e.preventDefault();
+            });
+        });
+
         function generarQrMensualista() {
             const selectPatente = document.getElementById('selectPatenteQrMensual');
             const canvas = document.getElementById('canvasQrMensualista');
@@ -474,29 +493,13 @@
             if (textoEl) textoEl.textContent = cadenaQr;
         }
 
-        <% if (error != null) { %>
-
-            Swal.fire({
-                icon: 'error',
-                title: 'Oops...',
-                text: '<%= error %>'
-            });
-
-            <% session.removeAttribute("error"); %>
-
-        <% } %>
-
-        <% if (exito != null) { %>
-
-            Swal.fire({
-                icon: 'success',
-                title: '¡Éxito!',
-                text: '<%= exito %>'
-            });
-
-            <% session.removeAttribute("exito"); %>
-
-        <% } %>
+        const flashSusc = document.getElementById('flashMensajesSusc');
+        if (flashSusc && flashSusc.dataset.error) {
+            Swal.fire({ icon: 'error', title: 'Oops...', text: flashSusc.dataset.error });
+        }
+        if (flashSusc && flashSusc.dataset.exito) {
+            Swal.fire({ icon: 'success', title: '¡Éxito!', text: flashSusc.dataset.exito });
+        }
 
     </script>
 

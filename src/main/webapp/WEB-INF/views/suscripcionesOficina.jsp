@@ -32,6 +32,7 @@
                     </div>
                     <div class="card-body">
                         <form action="<%= request.getContextPath() %>/suscripciones-oficina" method="POST" id="formSuscripcion">
+                            <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
                             <input type="hidden" name="accion" value="crear">
                             
                             <div class="mb-3">
@@ -45,7 +46,7 @@
                                                 // Asumimos que no asignamos suscripciones a usuarios dados de baja
                                                 if(u.getFechaBaja() == null) {
                                     %>
-                                                <option value="<%= u.getNumero() %>"><%= u.getNombre() %> <%= u.getApellido() %> (User: <%= u.getNombreUsuario() %>)</option>
+                                                <option value="<%= u.getNumero() %>"><%= HtmlEscapeUtil.escapeHtml(u.getNombre()) %> <%= HtmlEscapeUtil.escapeHtml(u.getApellido()) %> (User: <%= HtmlEscapeUtil.escapeHtml(u.getNombreUsuario()) %>)</option>
                                     <% 
                                                 }
                                             }
@@ -71,7 +72,7 @@
                                                     }
                                     %>
                                                 <option value="<%= plan.getCodigo() %>" data-mensual="<%= plan.isIncluyeBoxMensual() %>">
-                                                    <%= plan.getNombre() %><%= plan.isIncluyeBoxMensual() ? " (Box Fijo Mensual)" : "" %>
+                                                    <%= HtmlEscapeUtil.escapeHtml(plan.getNombre()) %><%= plan.isIncluyeBoxMensual() ? " (Box Fijo Mensual)" : "" %>
                                                 </option>
                                     <% 
                                                 }
@@ -105,7 +106,7 @@
                                             if (listaCocheras != null) {
                                                 for (Cochera c : listaCocheras) {
                                         %>
-                                                    <option value="<%= c.getCodigo() %>"><%= c.getNombre() %> (<%= c.getDireccion() %>)</option>
+                                                    <option value="<%= c.getCodigo() %>"><%= HtmlEscapeUtil.escapeHtml(c.getNombre()) %> (<%= HtmlEscapeUtil.escapeHtml(c.getDireccion()) %>)</option>
                                         <%
                                                 }
                                             }
@@ -124,7 +125,7 @@
                                                     if (l.getCochera() != null && !"Inactivo".equalsIgnoreCase(l.getDescripcion())) {
                                         %>
                                                     <option value="<%= l.getCodigo() %>" data-cochera="<%= l.getCochera().getCodigo() %>">
-                                                        Box #<%= l.getCodigo() %> - Piso <%= l.getNumeroPiso() %> (<%= l.getDescripcion() %>)
+                                                        Box #<%= l.getCodigo() %> - Piso <%= l.getNumeroPiso() %> (<%= HtmlEscapeUtil.escapeHtml(l.getDescripcion()) %>)
                                                     </option>
                                         <%
                                                     }
@@ -178,21 +179,21 @@
                                 %>
                                             <tr>
                                                 <td class="ps-3 fw-semibold text-dark">
-                                                    <%= s.getUsuario().getNombre() %> <%= s.getUsuario().getApellido() %>
+                                                    <%= HtmlEscapeUtil.escapeHtml(s.getUsuario().getNombre()) %> <%= HtmlEscapeUtil.escapeHtml(s.getUsuario().getApellido()) %>
                                                 </td>
                                                 <td class="text-primary fw-bold">
-                                                    <%= s.getTipoPlan().getNombre() %>
+                                                    <%= HtmlEscapeUtil.escapeHtml(s.getTipoPlan().getNombre()) %>
                                                     <% if (s.getCocheraFija() != null) { %>
                                                         <div class="mt-1">
                                                             <span class="badge text-white fw-normal" style="background-color:#7e22ce;">
-                                                                <i class="bi bi-p-square-fill me-1"></i><%= s.getCocheraFija().getNombre() %><%= s.getLugarFijo() != null ? " · Box #" + s.getLugarFijo().getCodigo() : "" %>
+                                                                <i class="bi bi-p-square-fill me-1"></i><%= HtmlEscapeUtil.escapeHtml(s.getCocheraFija().getNombre()) %><%= s.getLugarFijo() != null ? " · Box #" + s.getLugarFijo().getCodigo() : "" %>
                                                             </span>
                                                         </div>
                                                     <% } %>
                                                     <% if (s.getEstado() == EstadoSuscripcion.ACTIVA && s.getTipoPlanSiguiente() != null) { %>
                                                         <div class="mt-1">
                                                             <span class="badge bg-info text-dark fw-normal">
-                                                                <i class="bi bi-arrow-right-circle me-1"></i>Próx. ciclo: <%= s.getTipoPlanSiguiente().getNombre() %>
+                                                                <i class="bi bi-arrow-right-circle me-1"></i>Próx. ciclo: <%= HtmlEscapeUtil.escapeHtml(s.getTipoPlanSiguiente().getNombre()) %>
                                                             </span>
                                                         </div>
                                                     <% } %>
@@ -216,6 +217,7 @@
                                                     <div class="d-flex justify-content-center gap-2">
                                                         <% if (s.getEstado() == EstadoSuscripcion.ACTIVA && s.getTipoPlanSiguiente() != null) { %>
                                                             <form action="<%= request.getContextPath() %>/suscripciones-oficina" method="POST" class="m-0">
+                                                                <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
                                                                 <input type="hidden" name="accion" value="cancelarDowngrade">
                                                                 <input type="hidden" name="numeroUsuario" value="<%= numUsuario %>">
                                                                 <button type="submit" class="btn btn-outline-secondary btn-sm"
@@ -229,6 +231,7 @@
                                                         <% if (s.getEstado() != EstadoSuscripcion.CANCELADA) { %>
                                                             <!-- Botón para Cancelar Manualmente -->
                                                             <form action="<%= request.getContextPath() %>/suscripciones-oficina" method="POST" class="m-0">
+                                                                <input type="hidden" name="_csrf" value="<%= HtmlEscapeUtil.escapeHtml(CsrfTokenUtil.obtenerOCrearToken(session)) %>">
                                                                 <input type="hidden" name="accion" value="cancelar">
                                                                 <!-- Las TRES partes de tu clave compuesta -->
                                                                 <input type="hidden" name="numeroUsuario" value="<%= numUsuario %>">
@@ -273,6 +276,11 @@
         String exito = (String) request.getAttribute("exito");
     %>
     
+    <div id="flashMensajesSuscOfi"
+         data-error="<%= HtmlEscapeUtil.escapeHtml(error) %>"
+         data-exito="<%= HtmlEscapeUtil.escapeHtml(exito) %>"
+         class="d-none"></div>
+
     <script>
         function actualizarCamposMensualista() {
             const selectPlan = document.getElementById('codigoPlan');
@@ -308,23 +316,23 @@
             });
         }
 
-        <% if (error != null && !error.isEmpty()) { %>
+        const flashSuscOfi = document.getElementById('flashMensajesSuscOfi');
+        if (flashSuscOfi && flashSuscOfi.dataset.error) {
             Swal.fire({
                 icon: 'error',
                 title: 'Operación denegada',
-                text: `<%= error %>`,
+                text: flashSuscOfi.dataset.error,
                 confirmButtonColor: '#d33'
             });
-        <% } %>
-
-        <% if (exito != null && !exito.isEmpty()) { %>
+        }
+        if (flashSuscOfi && flashSuscOfi.dataset.exito) {
             Swal.fire({
                 icon: 'success',
                 title: '¡Operación Exitosa!',
-                text: `<%= exito %>`,
+                text: flashSuscOfi.dataset.exito,
                 confirmButtonColor: '#198754'
             });
-        <% } %>
+        }
     </script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>

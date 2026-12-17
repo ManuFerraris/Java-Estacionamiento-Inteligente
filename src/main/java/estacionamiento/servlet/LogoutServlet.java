@@ -17,6 +17,12 @@ public class LogoutServlet extends HttpServlet {
 
 	@Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
+        // Logout vía GET prohibido para prevenir CSRF de cierre de sesión (SEC-02)
+        response.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED, "El cierre de sesión requiere una petición POST válida.");
+    }
+
+	@Override
+    protected void doPost(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
     	try {
             HttpSession session = request.getSession(false);
             if (session != null) {
