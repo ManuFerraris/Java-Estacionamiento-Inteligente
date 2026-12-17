@@ -225,4 +225,59 @@ class JwtUtilTest {
         assertTrue(jsonErr.contains("\"data\":null"));
         assertTrue(jsonErr.contains("Credenciales inválidas"));
     }
+
+    // 11. SeguridadFilter: POST /api/v1/reservas/pagar-pendiente permitido para CLIENTE y denegado para otros roles
+    @Test
+    void seguridadFilter_apiV1PagarPendiente_permitidoParaClienteYDenegadoParaOtroRol() throws Exception {
+        SeguridadFilter filtro = new SeguridadFilter();
+
+        // Caso 1: CLIENTE autenticado con JWT -> pasa sin CSRF
+        HttpServletRequest reqCliente = mock(HttpServletRequest.class);
+        HttpServletResponse resCliente = mock(HttpServletResponse.class);
+        FilterChain chainCliente = mock(FilterChain.class);
+        String tokenCliente = JwtUtil.generarToken(crearUsuarioEjemplo());
+
+        when(reqCliente.getRequestURI()).thenReturn("/app/api/v1/reservas/pagar-pendiente");
+        when(reqCliente.getContextPath()).thenReturn("/app");
+        when(reqCliente.getMethod()).thenReturn("POST");
+        when(reqCliente.getHeader("X-Forwarded-Proto")).thenReturn(null);
+        when(reqCliente.getHeader("Authorization")).thenReturn("Bearer " + tokenCliente);
+
+        filtro.doFilter(reqCliente, resCliente, chainCliente);
+        verify(chainCliente).doFilter(reqCliente, resCliente);
+
+        // Caso 1b: CLIENTE con barra final normalizada (/api/v1/reservas/pagar-pendiente/) -> también pasa
+        HttpServletRequest reqBarra = mock(HttpServletRequest.class);
+        HttpServletResponse resBarra = mock(HttpServletResponse.class);
+        FilterChain chainBarra = mock(FilterChain.class);
+        when(reqBarra.getRequestURI()).thenReturn("/app/api/v1/reservas/pagar-pendiente/");
+        when(reqBarra.getContextPath()).thenReturn("/app");
+        when(reqBarra.getMethod()).thenReturn("POST");
+        when(reqBarra.getHeader("X-Forwarded-Proto")).thenReturn(null);
+        when(reqBarra.getHeader("Authorization")).thenReturn("Bearer " + tokenCliente);
+
+        filtro.doFilter(reqBarra, resBarra, chainBarra);
+        verify(chainBarra).doFilter(reqBarra, resBarra);
+
+        // Caso 2: ENCARGADO -> 403 JSON
+        Usuario encargado = crearUsuarioEjemplo();
+        encargado.setRol(RolesUsuario.ENCARGADO);
+        String tokenEncargado = JwtUtil.generarToken(encargado);
+
+        HttpServletRequest reqEnc = mock(HttpServletRequest.class);
+        HttpServletResponse resEnc = mock(HttpServletResponse.class);
+        FilterChain chainEnc = mock(FilterChain.class);
+        StringWriter sw = new StringWriter();
+
+        when(reqEnc.getRequestURI()).thenReturn("/app/api/v1/reservas/pagar-pendiente");
+        when(reqEnc.getContextPath()).thenReturn("/app");
+        when(reqEnc.getMethod()).thenReturn("POST");
+        when(reqEnc.getHeader("X-Forwarded-Proto")).thenReturn(null);
+        when(reqEnc.getHeader("Authorization")).thenReturn("Bearer " + tokenEncargado);
+        when(resEnc.getWriter()).thenReturn(new PrintWriter(sw));
+
+        filtro.doFilter(reqEnc, resEnc, chainEnc);
+        verify(resEnc).setStatus(HttpServletResponse.SC_FORBIDDEN);
+        verify(chainEnc, never()).doFilter(reqEnc, resEnc);
+    }
 }

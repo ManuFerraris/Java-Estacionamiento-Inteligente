@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import estacionamiento.domain.Pago;
 import estacionamiento.domain.Reserva;
 import estacionamiento.domain.Usuario;
 import estacionamiento.dto.ResultadoCancelacionDTO;
@@ -99,8 +100,15 @@ public class ReservaApiServlet extends HttpServlet {
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
         String pathInfo = request.getPathInfo();
+        if (pathInfo != null && pathInfo.length() > 1 && pathInfo.endsWith("/")) {
+            pathInfo = pathInfo.substring(0, pathInfo.length() - 1);
+        }
         if ("/cancelar".equals(pathInfo)) {
             manejarCancelacion(request, response);
+            return;
+        }
+        if ("/pagar-pendiente".equals(pathInfo)) {
+            manejarPagarPendiente(request, response);
             return;
         }
         if (pathInfo != null && !"/".equals(pathInfo)) {
@@ -177,6 +185,46 @@ public class ReservaApiServlet extends HttpServlet {
             AppLogger.error("Error inesperado en POST /api/v1/reservas/cancelar", e);
             JsonResponseUtil.enviarError(response, HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
                 "No se pudo cancelar la reserva.");
+        }
+    }
+
+    private void manejarPagarPendiente(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        try {
+            Integer userId = (Integer) request.getAttribute(JwtUtil.ATTR_USER_ID);
+            ApiRequests.PagarPendienteRequest body = JsonResponseUtil.leerBody(
+                request, ApiRequests.PagarPendienteRequest.class
+            );
+
+            if (body.getIdPago() == null || body.getIdPago() <= 0) {
+                throw new IllegalArgumentException("Debe indicar un idPago válido.");
+            }
+
+            // Anti-IDOR + validación de estado PENDIENTE en PagoService
+            Pago pagoPendiente = pagoService.obtenerPagoPendienteDeUsuario(body.getIdPago(), userId);
+            Usuario cliente = usuarioService.buscarPorNumero(userId);
+
+            // SEC-17: concepto construido exclusivamente server-side
+            String conceptoServer = "Pago Reserva #" + pagoPendiente.getNumero();
+
+            MercadoPagoService mpService = new MercadoPagoService();
+            String urlCheckout = mpService.crearPreferencia(
+                conceptoServer,
+                pagoPendiente.getMonto(),
+                pagoPendiente.getNumero(),
+                cliente.getMail()
+            );
+
+            Map<String, Object> data = new LinkedHashMap<>();
+            data.put("idPago", pagoPendiente.getNumero());
+            data.put("urlCheckout", urlCheckout);
+
+            JsonResponseUtil.enviarOk(response, data);
+        } catch (IllegalArgumentException e) {
+            JsonResponseUtil.enviarError(response, HttpServletResponse.SC_BAD_REQUEST, e.getMessage());
+        } catch (Exception e) {
+            AppLogger.error("Error inesperado en POST /api/v1/reservas/pagar-pendiente", e);
+            JsonResponseUtil.enviarError(response, HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
+                "No se pudo iniciar el pago pendiente en Mercado Pago.");
         }
     }
 }
