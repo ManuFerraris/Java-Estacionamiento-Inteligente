@@ -60,6 +60,16 @@ public class CocheraRepositoryMemoria implements CocheraRepository {
 	 }
 
 	 @Override
+	 public void actualizarCupoMensualistas(Integer codigo, int cupoMensualistas) {
+		 Cochera cocheraExistente = buscarPorClave(codigo);
+		 if (cocheraExistente != null) {
+			 cocheraExistente.setCupoMensualistas(Math.max(0, cupoMensualistas));
+		 } else {
+			 throw new IllegalArgumentException("No se puede actualizar el cupo de mensualistas. No se encontró la cochera.");
+		 }
+	 }
+
+	 @Override
 	 public void eliminar(Integer codigo) {
 		 Cochera cocheraAEliminar = buscarPorClave(codigo);
 

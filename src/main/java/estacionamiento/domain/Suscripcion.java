@@ -38,6 +38,14 @@ public class Suscripcion {
 	@ManyToOne(fetch = FetchType.EAGER)
 	@JoinColumn(name = "codigo_plan_siguiente", nullable = true)
 	private TipoPlan tipoPlanSiguiente;
+
+	@ManyToOne(fetch = FetchType.EAGER)
+	@JoinColumn(name = "codigo_cochera_fija", nullable = true)
+	private Cochera cocheraFija;
+
+	@ManyToOne(fetch = FetchType.EAGER)
+	@JoinColumn(name = "codigo_lugar_fijo", nullable = true)
+	private Lugar lugarFijo;
 	
 	public Suscripcion() {}
 	
@@ -132,6 +140,22 @@ public class Suscripcion {
 
 	public void setTipoPlanSiguiente(TipoPlan tipoPlanSiguiente) {
 		this.tipoPlanSiguiente = tipoPlanSiguiente;
+	}
+
+	public Cochera getCocheraFija() {
+		return cocheraFija;
+	}
+
+	public void setCocheraFija(Cochera cocheraFija) {
+		this.cocheraFija = cocheraFija;
+	}
+
+	public Lugar getLugarFijo() {
+		return lugarFijo;
+	}
+
+	public void setLugarFijo(Lugar lugarFijo) {
+		this.lugarFijo = lugarFijo;
 	}
 	
 }

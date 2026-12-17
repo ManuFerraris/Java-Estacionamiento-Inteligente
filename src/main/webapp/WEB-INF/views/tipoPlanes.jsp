@@ -114,7 +114,7 @@
                                 </div>
                             </div>
 
-                            <div class="form-check form-switch mb-3">
+                            <div class="form-check form-switch mb-2">
                                 <input class="form-check-input"
                                        type="checkbox"
                                        id="reembolsoCancelacion24h"
@@ -123,6 +123,17 @@
                                        checked>
                                 <label class="form-check-label small text-muted fw-semibold" for="reembolsoCancelacion24h">
                                     Seña reembolsable cancelando con +24 hs
+                                </label>
+                            </div>
+
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input"
+                                       type="checkbox"
+                                       id="incluyeBoxMensual"
+                                       name="incluyeBoxMensual"
+                                       value="true">
+                                <label class="form-check-label small text-muted fw-semibold" for="incluyeBoxMensual">
+                                    Incluye box fijo mensual garantizado (Mensualista)
                                 </label>
                             </div>
 
@@ -199,14 +210,18 @@
                                             int descPlan = plan.getPorcentajeDescuento() != null ? plan.getPorcentajeDescuento() : 0;
                                             int diasPlan = plan.getDiasAnticipacionMax() != null ? plan.getDiasAnticipacionMax() : 7;
                                             boolean reembPlan = plan.getReembolsoCancelacion24h() != null ? plan.getReembolsoCancelacion24h() : true;
+                                            boolean boxMensualPlan = plan.isIncluyeBoxMensual();
                                         %>
                                         <td>
                                             <span class="badge bg-primary bg-opacity-10 text-primary border border-primary me-1"><%= descPlan %>% desc.</span>
                                             <span class="badge bg-info bg-opacity-10 text-dark border border-info me-1"><%= diasPlan %> d</span>
                                             <% if (reembPlan) { %>
-                                                <span class="badge bg-success bg-opacity-10 text-success border border-success">Reemb. 24h</span>
+                                                <span class="badge bg-success bg-opacity-10 text-success border border-success me-1">Reemb. 24h</span>
                                             <% } else { %>
-                                                <span class="badge bg-secondary">Sin reemb.</span>
+                                                <span class="badge bg-secondary me-1">Sin reemb.</span>
+                                            <% } %>
+                                            <% if (boxMensualPlan) { %>
+                                                <span class="badge text-white" style="background-color:#7e22ce;">Box Mensual</span>
                                             <% } %>
                                         </td>
 
@@ -234,7 +249,8 @@
                                                         data-detalle="<%= escaparAtributo(plan.getDetalle()) %>"
                                                         data-descuento="<%= descPlan %>"
                                                         data-anticipacion="<%= diasPlan %>"
-                                                        data-reembolso="<%= reembPlan %>">
+                                                        data-reembolso="<%= reembPlan %>"
+                                                        data-mensual="<%= boxMensualPlan %>">
 
                                                     <i class="bi bi-pencil-square"></i>
                                                 </button>
@@ -316,7 +332,7 @@
     <script>
 
         // Cargar los datos del plan seleccionado en el formulario.
-        function cargarDatosEdicion(codigo, nombre, detalle, descuento, anticipacion, reembolso) {
+        function cargarDatosEdicion(codigo, nombre, detalle, descuento, anticipacion, reembolso, mensual) {
 
             document.getElementById('codigoTipoPlan').value = codigo;
             document.getElementById('accionForm').value = 'editar';
@@ -326,6 +342,7 @@
             document.getElementById('porcentajeDescuento').value = descuento;
             document.getElementById('diasAnticipacionMax').value = anticipacion;
             document.getElementById('reembolsoCancelacion24h').checked = (reembolso === 'true' || reembolso === true);
+            document.getElementById('incluyeBoxMensual').checked = (mensual === 'true' || mensual === true);
 
             // Actualizar título.
             document.getElementById('tituloFormulario').innerHTML =
@@ -362,7 +379,8 @@
                     this.dataset.detalle,
                     this.dataset.descuento,
                     this.dataset.anticipacion,
-                    this.dataset.reembolso
+                    this.dataset.reembolso,
+                    this.dataset.mensual
                 );
 
             });
@@ -381,6 +399,7 @@
             document.getElementById('porcentajeDescuento').value = '0';
             document.getElementById('diasAnticipacionMax').value = '7';
             document.getElementById('reembolsoCancelacion24h').checked = true;
+            document.getElementById('incluyeBoxMensual').checked = false;
 
             document.getElementById('tituloFormulario').innerHTML =
                 '<i class="bi bi-tag-fill me-2"></i>Registrar Nuevo Plan';

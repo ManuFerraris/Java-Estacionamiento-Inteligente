@@ -38,6 +38,9 @@ public class TipoPlan {
 	@Column(name="reembolso_cancelacion_24h", nullable = false)
 	private Boolean reembolsoCancelacion24h;
 
+	@Column(name="incluye_box_mensual", nullable = false)
+	private Boolean incluyeBoxMensual;
+
 	@OneToMany(mappedBy = "tipoPlan", targetEntity = Beneficio.class)
 	private List<Beneficio> beneficios;
 	
@@ -53,10 +56,17 @@ public class TipoPlan {
 
 	public TipoPlan(Integer cod, String nombre, String det, LocalDate fechaBaja,
 			Integer porcentajeDescuento, Integer diasAnticipacionMax, Boolean reembolsoCancelacion24h) {
+		this(cod, nombre, det, fechaBaja, porcentajeDescuento, diasAnticipacionMax, reembolsoCancelacion24h, Boolean.FALSE);
+	}
+
+	public TipoPlan(Integer cod, String nombre, String det, LocalDate fechaBaja,
+			Integer porcentajeDescuento, Integer diasAnticipacionMax, Boolean reembolsoCancelacion24h,
+			Boolean incluyeBoxMensual) {
 		this(cod, nombre, det, fechaBaja);
 		this.porcentajeDescuento = porcentajeDescuento;
 		this.diasAnticipacionMax = diasAnticipacionMax;
 		this.reembolsoCancelacion24h = reembolsoCancelacion24h;
+		this.incluyeBoxMensual = incluyeBoxMensual;
 	}
 	
 	public Integer getCodigo() {
@@ -121,6 +131,18 @@ public class TipoPlan {
 
 	public void setReembolsoCancelacion24h(Boolean reembolsoCancelacion24h) {
 		this.reembolsoCancelacion24h = reembolsoCancelacion24h;
+	}
+
+	public Boolean getIncluyeBoxMensual() {
+		return incluyeBoxMensual;
+	}
+
+	public boolean isIncluyeBoxMensual() {
+		return Boolean.TRUE.equals(incluyeBoxMensual);
+	}
+
+	public void setIncluyeBoxMensual(Boolean incluyeBoxMensual) {
+		this.incluyeBoxMensual = incluyeBoxMensual;
 	}
 	
 }

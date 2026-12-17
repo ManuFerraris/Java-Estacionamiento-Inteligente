@@ -10,6 +10,7 @@ import estacionamiento.domain.Reserva;
 import estacionamiento.domain.RolesUsuario;
 import estacionamiento.domain.Usuario;
 import estacionamiento.domain.claves.ReservaId;
+import estacionamiento.dto.AccesoMensualistaDTO;
 import estacionamiento.dto.SalidaDTO;
 import estacionamiento.repository.mysql.CocheraTipoEstadiaRepositoryMySQL;
 import estacionamiento.repository.mysql.LugarRepositoryMySQL;
@@ -43,6 +44,7 @@ public class ControlBarreraServlet extends HttpServlet {
 	private static final long serialVersionUID = 1L;
 
     private ReservaService reservaService;
+    private SuscripcionService suscripcionService;
     private VehiculoRepositoryMySQL vehiculoRepo;
     private TipoEstadiaRepositoryMySQL tipoEstadiaRepo;
     private ReservaRepositoryMySQL reservaRepo;
@@ -55,8 +57,9 @@ public class ControlBarreraServlet extends HttpServlet {
         this.tipoEstadiaRepo = new TipoEstadiaRepositoryMySQL();
         this.reservaRepo = new ReservaRepositoryMySQL();
         this.pagoRepo = new PagoRepositoryMySQL();
+        this.notiService = new NotificacionService();
         
-        SuscripcionService suscripcionService = new SuscripcionService(
+        this.suscripcionService = new SuscripcionService(
             new SuscripcionRepositoryMySQL(), 
             new UsuarioRepositoryMySQL(), 
             new TipoPlanRepositoryMySQL(), 
@@ -71,7 +74,7 @@ public class ControlBarreraServlet extends HttpServlet {
             new UsuarioRepositoryMySQL(), 
             this.tipoEstadiaRepo, 
             new PrecioHistoricoTVRepositoryMySQL(), 
-            suscripcionService,
+            this.suscripcionService,
             this.pagoRepo,
             this.notiService,
             new CocheraTipoEstadiaRepositoryMySQL()
@@ -136,13 +139,53 @@ public class ControlBarreraServlet extends HttpServlet {
         try {
             // Capturamos el nuevo parámetro que nos dice qué hacer
             String operacion = request.getParameter("operacion"); // "INGRESO" o "SALIDA"
+            String tipoAcceso = request.getParameter("tipoAcceso");
+            String codigoQRoPatente = request.getParameter("codigoQRoPatente");
+            String codigoQR = request.getParameter("codigoQR");
+            String patenteParam = request.getParameter("patente");
+            String numeroTipoEstadiaParam = request.getParameter("numeroTipoEstadia");
+            String fechaDesdeParam = request.getParameter("fechaDesde");
+
+            // Flujo Mensualista: QR SUSC|ID_USUARIO|CODIGO_PLAN|PATENTE o patente directa (sin reserva eventual)
+            boolean esFlujoMensualista = "MENSUALISTA".equalsIgnoreCase(tipoAcceso)
+                    || (codigoQRoPatente != null && !codigoQRoPatente.trim().isEmpty())
+                    || (codigoQR != null && codigoQR.trim().toUpperCase().startsWith("SUSC|"))
+                    || (patenteParam != null && !patenteParam.trim().isEmpty()
+                        && (numeroTipoEstadiaParam == null || numeroTipoEstadiaParam.trim().isEmpty())
+                        && (fechaDesdeParam == null || fechaDesdeParam.trim().isEmpty()));
+
+            if (esFlujoMensualista) {
+                String entradaMensualista = (codigoQRoPatente != null && !codigoQRoPatente.trim().isEmpty())
+                        ? codigoQRoPatente
+                        : ((codigoQR != null && !codigoQR.trim().isEmpty()) ? codigoQR : patenteParam);
+
+                Integer codigoCocheraOpcional = null;
+                String codigoCocheraParam = request.getParameter("codigoCochera");
+                if (codigoCocheraParam != null && !codigoCocheraParam.trim().isEmpty()) {
+                    codigoCocheraOpcional = Integer.parseInt(codigoCocheraParam.trim());
+                }
+
+                AccesoMensualistaDTO acceso = suscripcionService.validarAccesoBarreraMensualista(
+                    entradaMensualista, operacion, codigoCocheraOpcional
+                );
+
+                response.setStatus(HttpServletResponse.SC_OK);
+                out.print("{\"accion\": \"ABRIR_BARRERA\""
+                        + ", \"mensualista\": true"
+                        + ", \"enPeriodoDeGracia\": " + acceso.isEnPeriodoDeGracia()
+                        + ", \"patente\": \"" + escaparJson(acceso.getPatente()) + "\""
+                        + ", \"codigoLugarFijo\": " + (acceso.getCodigoLugarFijo() != null ? acceso.getCodigoLugarFijo() : "null")
+                        + ", \"mensaje\": \"" + escaparJson(acceso.getMensaje()) + "\"}");
+                return;
+            }
+
             String paramDefinitiva = request.getParameter("esDefinitiva"); // Si es una salida temporal o definitiva
             boolean esDefinitiva = paramDefinitiva == null || Boolean.parseBoolean(paramDefinitiva);
             
-            String patente = request.getParameter("patente").trim();
+            String patente = patenteParam.trim();
             Integer numeroUsuario = Integer.parseInt(request.getParameter("numeroUsuario").trim());
-            Integer numeroTipoEstadia = Integer.parseInt(request.getParameter("numeroTipoEstadia").trim());
-            LocalDateTime fechaDesde = LocalDateTime.parse(request.getParameter("fechaDesde").trim());
+            Integer numeroTipoEstadia = Integer.parseInt(numeroTipoEstadiaParam.trim());
+            LocalDateTime fechaDesde = LocalDateTime.parse(fechaDesdeParam.trim());
             
             // Mi DEBUG
             System.out.println("==== MI DEBUG DE DATOS PARA BUSCAR EN MYSQL ====");

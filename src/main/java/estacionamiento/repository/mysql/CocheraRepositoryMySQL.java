@@ -88,6 +88,28 @@ public class CocheraRepositoryMySQL implements CocheraRepository {
     }
     
     @Override
+    public void actualizarCupoMensualistas(Integer codigo, int cupoMensualistas) {
+        EntityManager em = emf.createEntityManager();
+        EntityTransaction tx = em.getTransaction();
+        try {
+            tx.begin();
+            Cochera cocheraExistente = em.find(Cochera.class, codigo);
+            if (cocheraExistente != null) {
+                cocheraExistente.setCupoMensualistas(Math.max(0, cupoMensualistas));
+                em.merge(cocheraExistente);
+                tx.commit();
+            } else {
+                throw new IllegalArgumentException("MySQL: No se encontró la cochera.");
+            }
+        } catch (Exception e) {
+            if (tx != null && tx.isActive()) tx.rollback();
+            throw e;
+        } finally {
+            em.close();
+        }
+    }
+
+    @Override
     public void eliminar(Integer codigo) {
         EntityManager em = emf.createEntityManager();
         EntityTransaction tx = em.getTransaction();

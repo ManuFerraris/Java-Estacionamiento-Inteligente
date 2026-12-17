@@ -1,6 +1,8 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8"%>
 <%@ page import="java.util.List" %>
 <%@ page import="java.time.format.DateTimeFormatter" %>
+<%@ page import="estacionamiento.domain.Cochera" %>
+<%@ page import="estacionamiento.domain.Lugar" %>
 <%@ page import="estacionamiento.domain.Suscripcion" %>
 <%@ page import="estacionamiento.domain.Usuario" %>
 <%@ page import="estacionamiento.domain.TipoPlan" %>
@@ -52,17 +54,25 @@
                                 </select>
                             </div>
 
+                            <%
+                                boolean esAdminOficina = (usuarioSesion != null && usuarioSesion.getRol() == RolesUsuario.ADMIN);
+                            %>
                             <div class="mb-3">
                                 <label for="codigoPlan" class="form-label text-muted fw-bold">Plan a Contratar</label>
-                                <select class="form-select" id="codigoPlan" name="codigoPlan" required>
+                                <select class="form-select" id="codigoPlan" name="codigoPlan" required onchange="actualizarCamposMensualista()">
                                     <option value="" disabled selected>Seleccione el nuevo plan...</option>
                                     <% 
                                         List<TipoPlan> listaPlanes = (List<TipoPlan>) request.getAttribute("listaTiposPlan");
                                         if (listaPlanes != null) {
                                             for (TipoPlan plan : listaPlanes) {
                                                 if (plan.getFechaBaja() == null) {
+                                                    if (!esAdminOficina && plan.isIncluyeBoxMensual()) {
+                                                        continue; // TRABAJADOR no asigna boxes mensualistas
+                                                    }
                                     %>
-                                                <option value="<%= plan.getCodigo() %>"><%= plan.getNombre() %></option>
+                                                <option value="<%= plan.getCodigo() %>" data-mensual="<%= plan.isIncluyeBoxMensual() %>">
+                                                    <%= plan.getNombre() %><%= plan.isIncluyeBoxMensual() ? " (Box Fijo Mensual)" : "" %>
+                                                </option>
                                     <% 
                                                 }
                                             }
@@ -73,8 +83,58 @@
                                     <i class="bi bi-info-circle me-1"></i>
                                     Si el usuario ya tiene un plan activo: un plan de mayor valor aplica <strong>Upgrade inmediato con prorrateo</strong>;
                                     uno de menor valor programa un <strong>Downgrade para el próximo ciclo</strong>.
+                                    <% if (!esAdminOficina) { %>
+                                        <br><span class="text-secondary"><i class="bi bi-shield-lock me-1"></i>Los planes mensualistas con box fijo solo pueden asignarse presencialmente por el Encargado de cochera o un Administrador.</span>
+                                    <% } %>
                                 </div>
                             </div>
+
+                            <% if (esAdminOficina) { %>
+                            <!-- Campos de Cochera y Box Fijo (visibles para ADMIN cuando el plan seleccionado incluye box mensual) -->
+                            <div id="bloqueBoxMensual" class="p-3 rounded-3 mb-3 border d-none" style="background-color:#f3e8ff; border-color:#c084fc !important;">
+                                <div class="small fw-bold mb-2" style="color:#6b21a8;">
+                                    <i class="bi bi-p-square-fill me-1"></i>Asignación de Box Fijo Mensualista
+                                </div>
+
+                                <div class="mb-2">
+                                    <label for="codigoCochera" class="form-label small fw-bold text-dark">Cochera Asignada</label>
+                                    <select class="form-select form-select-sm" id="codigoCochera" name="codigoCochera" onchange="filtrarLugaresPorCochera()">
+                                        <option value="" selected>Seleccione una cochera...</option>
+                                        <%
+                                            List<Cochera> listaCocheras = (List<Cochera>) request.getAttribute("listaCocherasActivas");
+                                            if (listaCocheras != null) {
+                                                for (Cochera c : listaCocheras) {
+                                        %>
+                                                    <option value="<%= c.getCodigo() %>"><%= c.getNombre() %> (<%= c.getDireccion() %>)</option>
+                                        <%
+                                                }
+                                            }
+                                        %>
+                                    </select>
+                                </div>
+
+                                <div class="mb-0">
+                                    <label for="codigoLugar" class="form-label small fw-bold text-dark">Box / Lugar Específico (opcional)</label>
+                                    <select class="form-select form-select-sm" id="codigoLugar" name="codigoLugar">
+                                        <option value="" selected>Asignar automáticamente primer box libre</option>
+                                        <%
+                                            List<Lugar> listaLugares = (List<Lugar>) request.getAttribute("listaLugaresActivos");
+                                            if (listaLugares != null) {
+                                                for (Lugar l : listaLugares) {
+                                                    if (l.getCochera() != null && !"Inactivo".equalsIgnoreCase(l.getDescripcion())) {
+                                        %>
+                                                    <option value="<%= l.getCodigo() %>" data-cochera="<%= l.getCochera().getCodigo() %>">
+                                                        Box #<%= l.getCodigo() %> - Piso <%= l.getNumeroPiso() %> (<%= l.getDescripcion() %>)
+                                                    </option>
+                                        <%
+                                                    }
+                                                }
+                                            }
+                                        %>
+                                    </select>
+                                </div>
+                            </div>
+                            <% } %>
                             
                             <button type="submit" class="btn btn-success w-100 mt-3" id="btnGuardar">
                                 <i class="bi bi-check2-circle me-2"></i>Confirmar Suscripción
@@ -122,6 +182,13 @@
                                                 </td>
                                                 <td class="text-primary fw-bold">
                                                     <%= s.getTipoPlan().getNombre() %>
+                                                    <% if (s.getCocheraFija() != null) { %>
+                                                        <div class="mt-1">
+                                                            <span class="badge text-white fw-normal" style="background-color:#7e22ce;">
+                                                                <i class="bi bi-p-square-fill me-1"></i><%= s.getCocheraFija().getNombre() %><%= s.getLugarFijo() != null ? " · Box #" + s.getLugarFijo().getCodigo() : "" %>
+                                                            </span>
+                                                        </div>
+                                                    <% } %>
                                                     <% if (s.getEstado() == EstadoSuscripcion.ACTIVA && s.getTipoPlanSiguiente() != null) { %>
                                                         <div class="mt-1">
                                                             <span class="badge bg-info text-dark fw-normal">
@@ -207,6 +274,40 @@
     %>
     
     <script>
+        function actualizarCamposMensualista() {
+            const selectPlan = document.getElementById('codigoPlan');
+            const bloque = document.getElementById('bloqueBoxMensual');
+            const selectCochera = document.getElementById('codigoCochera');
+            if (!bloque || !selectCochera) return;
+
+            const opcion = selectPlan.options[selectPlan.selectedIndex];
+            const esMensual = opcion && opcion.dataset.mensual === 'true';
+
+            if (esMensual) {
+                bloque.classList.remove('d-none');
+                selectCochera.required = true;
+                filtrarLugaresPorCochera();
+            } else {
+                bloque.classList.add('d-none');
+                selectCochera.required = false;
+                selectCochera.value = '';
+                document.getElementById('codigoLugar').value = '';
+            }
+        }
+
+        function filtrarLugaresPorCochera() {
+            const idCochera = document.getElementById('codigoCochera').value;
+            const selectLugar = document.getElementById('codigoLugar');
+            selectLugar.value = '';
+            Array.from(selectLugar.options).forEach((opt, idx) => {
+                if (idx === 0) {
+                    opt.hidden = false;
+                    return;
+                }
+                opt.hidden = !idCochera || opt.dataset.cochera !== idCochera;
+            });
+        }
+
         <% if (error != null && !error.isEmpty()) { %>
             Swal.fire({
                 icon: 'error',

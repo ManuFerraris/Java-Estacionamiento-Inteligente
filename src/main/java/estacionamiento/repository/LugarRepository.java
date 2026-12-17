@@ -15,4 +15,6 @@ public interface LugarRepository {
     List<Lugar> obtenerPorCochera(int codigoCochera);
     boolean tieneReservasActivasPorLugar(Integer codigoLugar);
     long contarLugaresActivosPorCochera(int codigoCochera);
+    long contarLugaresActivosDisponiblesParaEventuales(int codigoCochera);
+    Lugar obtenerPrimerLugarDisponibleParaMensualista(int codigoCochera);
 }

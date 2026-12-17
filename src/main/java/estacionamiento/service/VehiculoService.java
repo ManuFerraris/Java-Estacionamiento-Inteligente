@@ -35,6 +35,13 @@ public class VehiculoService {
         return vehiculoRepository.obtenerTodos();
     }
 
+    public List<Vehiculo> obtenerVehiculosPorUsuario(Integer numeroUsuario) {
+        if (numeroUsuario == null) {
+            throw new IllegalArgumentException("El usuario es obligatorio para consultar sus vehículos.");
+        }
+        return vehiculoRepository.buscarPorUsuario(numeroUsuario);
+    }
+
     public Vehiculo buscarVehiculoPorPatente(String patente) throws Exception {
         if (patente == null || patente.trim().isEmpty()) {
             throw new IllegalArgumentException("La patente a buscar no puede estar vacía.");

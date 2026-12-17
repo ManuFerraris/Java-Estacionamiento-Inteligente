@@ -46,14 +46,9 @@ public class CocheraService {
         this.lugarRepository = lugarRepository;
         this.tipoEstadiaRepository = tipoEstadiaRepository;
 
-        if (!(cocheraRepository instanceof CocheraRepositoryMySQL)) {
-            throw new IllegalArgumentException(
-                "Se requiere CocheraRepositoryMySQL para gestionar las bajas."
-            );
-        }
-
-        this.cocheraRepositoryMySQL =
-            (CocheraRepositoryMySQL) cocheraRepository;
+        this.cocheraRepositoryMySQL = (cocheraRepository instanceof CocheraRepositoryMySQL)
+                ? (CocheraRepositoryMySQL) cocheraRepository
+                : null;
     }
 
     private void validarDatos(Cochera cochera) {
@@ -173,6 +168,11 @@ public class CocheraService {
             );
         }
 
+        if (cocheraRepositoryMySQL == null) {
+            throw new IllegalArgumentException(
+                "Se requiere CocheraRepositoryMySQL para reactivar cocheras."
+            );
+        }
         cocheraRepositoryMySQL.reactivar(codigo);
     }
 
@@ -185,6 +185,11 @@ public class CocheraService {
     public long obtenerLugaresActivosPorCochera(Integer codigoCochera) {
         buscarPorCodigo(codigoCochera);
         return lugarRepository.contarLugaresActivosPorCochera(codigoCochera);
+    }
+
+    public long obtenerLugaresDisponiblesParaCupos(Integer codigoCochera) {
+        buscarPorCodigo(codigoCochera);
+        return lugarRepository.contarLugaresActivosDisponiblesParaEventuales(codigoCochera);
     }
 
     public List<CupoCocheraDTO> obtenerConfiguracionCupos(Integer codigoCochera) {
@@ -216,10 +221,24 @@ public class CocheraService {
 
     public void configurarCuposPorCochera(Integer codigoCochera, Map<Integer, Integer> cuposPorTipoEstadia) {
         Cochera cochera = buscarPorCodigo(codigoCochera);
+        configurarCuposPorCochera(codigoCochera, cuposPorTipoEstadia, cochera.getCupoMensualistas());
+    }
+
+    public void configurarCuposPorCochera(
+            Integer codigoCochera,
+            Map<Integer, Integer> cuposPorTipoEstadia,
+            int cupoMensualistas) {
+        Cochera cochera = buscarPorCodigo(codigoCochera);
 
         if (cochera.getFechaBaja() != null) {
             throw new IllegalArgumentException(
                 "No se pueden configurar cupos en una cochera inactiva."
+            );
+        }
+
+        if (cupoMensualistas < 0) {
+            throw new IllegalArgumentException(
+                "El cupo destinado a mensualistas debe ser mayor o igual a cero."
             );
         }
 
@@ -253,13 +272,27 @@ public class CocheraService {
         }
 
         long lugaresActivos = lugarRepository.contarLugaresActivosPorCochera(codigoCochera);
-        if (sumaTotalCupos > lugaresActivos) {
+        long lugaresDisponiblesEventuales = lugarRepository.contarLugaresActivosDisponiblesParaEventuales(codigoCochera);
+        long mensualistasActivos = Math.max(0L, lugaresActivos - lugaresDisponiblesEventuales);
+
+        if (cupoMensualistas < mensualistasActivos) {
             throw new IllegalArgumentException(
-                "La suma total de cupos configurados (" + sumaTotalCupos +
+                "El cupo de mensualistas (" + cupoMensualistas +
+                ") no puede ser menor a la cantidad de boxes actualmente asignados a mensualistas activos (" +
+                mensualistasActivos + ")."
+            );
+        }
+
+        if (sumaTotalCupos + cupoMensualistas > lugaresActivos) {
+            throw new IllegalArgumentException(
+                "La suma de cupos eventuales (" + sumaTotalCupos +
+                ") más el cupo de mensualistas (" + cupoMensualistas +
                 ") excede la cantidad de lugares físicos activos de la cochera (" + lugaresActivos + ")."
             );
         }
 
         cocheraTipoEstadiaRepository.guardarConfiguracionCochera(codigoCochera, entidades);
+        cocheraRepository.actualizarCupoMensualistas(codigoCochera, cupoMensualistas);
+        cochera.setCupoMensualistas(cupoMensualistas);
     }
 }

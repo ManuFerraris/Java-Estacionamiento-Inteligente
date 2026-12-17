@@ -8,5 +8,6 @@ public interface CocheraRepository {
     Cochera buscarPorClave(Integer codigo);
     List<Cochera> obtenerTodos();
     void actualizar(Integer codigo, Cochera cochera);
+    void actualizarCupoMensualistas(Integer codigo, int cupoMensualistas);
     void eliminar(Integer codigo);
 }

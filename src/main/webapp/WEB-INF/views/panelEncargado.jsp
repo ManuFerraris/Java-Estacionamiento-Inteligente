@@ -7,6 +7,8 @@
 <%@ page import="estacionamiento.domain.Lugar" %>
 <%@ page import="estacionamiento.domain.Reserva" %>
 <%@ page import="estacionamiento.domain.EstadoReserva" %>
+<%@ page import="estacionamiento.domain.Suscripcion" %>
+<%@ page import="estacionamiento.domain.TipoPlan" %>
 <%@ page import="estacionamiento.domain.claves.ReservaId" %>
 <%@ page import="estacionamiento.dto.CupoCocheraDTO" %>
 <!DOCTYPE html>
@@ -48,6 +50,11 @@
             color: #546e7a;
             opacity: 0.75;
         }
+        .box-mensualista {
+            background-color: #f3e8ff;
+            border: 2px solid #7e22ce !important;
+            color: #581c87;
+        }
     </style>
 </head>
 <body class="bg-light">
@@ -61,8 +68,13 @@
         List<Lugar> lugaresCochera = (List<Lugar>) request.getAttribute("lugaresCochera");
         List<Reserva> reservasActivas = (List<Reserva>) request.getAttribute("reservasActivas");
         Map<Integer, Reserva> mapaOcupacion = (Map<Integer, Reserva>) request.getAttribute("mapaOcupacionFisica");
+        Map<Integer, Suscripcion> mapaMensualistas = (Map<Integer, Suscripcion>) request.getAttribute("mapaMensualistasPorLugar");
         List<CupoCocheraDTO> cuposCochera = (List<CupoCocheraDTO>) request.getAttribute("cuposCochera");
         Long lugaresActivosCochera = (Long) request.getAttribute("lugaresActivosCochera");
+        Long lugaresDisponiblesCupos = (Long) request.getAttribute("lugaresDisponiblesCupos");
+        List<Usuario> listaClientesActivos = (List<Usuario>) request.getAttribute("listaClientesActivos");
+        List<TipoPlan> listaPlanesMensualistas = (List<TipoPlan>) request.getAttribute("listaPlanesMensualistas");
+        List<Lugar> lugaresDisponiblesMensualista = (List<Lugar>) request.getAttribute("lugaresDisponiblesMensualista");
 
         ReservaId reservaPendientePago = (ReservaId) session.getAttribute("reservaPendientePago");
         BigDecimal montoPendientePago = (BigDecimal) session.getAttribute("montoPendientePago");
@@ -97,13 +109,14 @@
             // Calculamos métricas rápidas para los contadores superiores
             int totalLugares = (lugaresCochera != null) ? lugaresCochera.size() : 0;
             int ocupados = (mapaOcupacion != null) ? mapaOcupacion.size() : 0;
+            int mensualistasCount = (mapaMensualistas != null) ? mapaMensualistas.size() : 0;
             int inactivos = 0;
             if (lugaresCochera != null) {
                 for (Lugar l : lugaresCochera) {
                     if ("Inactivo".equalsIgnoreCase(l.getDescripcion())) inactivos++;
                 }
             }
-            int libres = Math.max(0, totalLugares - ocupados - inactivos);
+            int libres = Math.max(0, totalLugares - ocupados - mensualistasCount - inactivos);
         %>
 
             <!-- CABECERA OPERATIVA Y SELECTOR DE SEDE -->
@@ -118,9 +131,10 @@
 
                 <div class="d-flex align-items-center gap-3 mt-2 mt-md-0">
                     <!-- Contadores rápidos -->
-                    <div class="d-flex gap-2">
+                    <div class="d-flex gap-2 flex-wrap">
                         <span class="badge bg-success fs-6 py-2 px-3"><i class="bi bi-check-circle me-1"></i>Libres: <%= libres %></span>
                         <span class="badge bg-danger fs-6 py-2 px-3"><i class="bi bi-car-front-fill me-1"></i>Ocupados: <%= ocupados %></span>
+                        <span class="badge fs-6 py-2 px-3 text-white" style="background-color:#7e22ce;"><i class="bi bi-star-fill me-1"></i>Mensualistas: <%= mensualistasCount %></span>
                     </div>
 
                     <a href="<%= request.getContextPath() %>/cupos-cochera-encargado?idCochera=<%= cocheraActual.getCodigo() %>"
@@ -218,10 +232,10 @@
                                 <input type="hidden" name="codigoCochera" value="<%= cocheraActual.getCodigo() %>">
                                 
                                 <div class="mb-3">
-                                    <label class="form-label small fw-bold text-muted">Cadena del Pase QR</label>
+                                    <label class="form-label small fw-bold text-muted">Pase QR o Patente Mensualista</label>
                                     <input type="text" class="form-control font-monospace" name="codigoQR" id="inputCodigoQR"
-                                           placeholder="PATENTE|USUARIO|ESTADIA|FECHA" required>
-                                    <div class="form-text small">Escaneá el QR del cliente o usá los botones rápidos de la tabla inferior.</div>
+                                           placeholder="QR Reserva, SUSC|... o Patente" required>
+                                    <div class="form-text small">Escaneá un QR de reserva, QR mensualista (<code>SUSC|...</code>) o ingresá directamente la patente de un mensualista.</div>
                                 </div>
 
                                 <div class="mb-3">
@@ -284,7 +298,7 @@
                         </div>
                     </div>
 
-                    <!-- 3. RESUMEN DE CUPOS POR TIPO DE ESTADÍA -->
+                    <!-- 3. RESUMEN DE CUPOS POR TIPO DE ESTADÍA Y MENSUALISTAS -->
                     <div class="card border-0 shadow-sm rounded-4 mt-4">
                         <div class="card-header bg-primary text-white py-3 rounded-top-4 d-flex justify-content-between align-items-center">
                             <h6 class="mb-0 fw-bold">
@@ -295,24 +309,113 @@
                             </span>
                         </div>
                         <div class="card-body p-3">
-                            <% if (cuposCochera != null && !cuposCochera.isEmpty()) { %>
-                                <ul class="list-group list-group-flush mb-3">
-                                    <% for (CupoCocheraDTO cupoItem : cuposCochera) { %>
+                            <ul class="list-group list-group-flush mb-3">
+                                <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                                    <span class="small fw-bold" style="color:#6b21a8;">
+                                        <i class="bi bi-star-fill me-1"></i>Mensualistas (Box Fijo)
+                                    </span>
+                                    <span class="badge rounded-pill text-white" style="background-color:#7e22ce;">
+                                        <%= mensualistasCount %> / <%= cocheraActual.getCupoMensualistas() %> cupo(s)
+                                    </span>
+                                </li>
+                                <% if (cuposCochera != null && !cuposCochera.isEmpty()) {
+                                    for (CupoCocheraDTO cupoItem : cuposCochera) { %>
                                         <li class="list-group-item d-flex justify-content-between align-items-center px-0">
                                             <span class="small fw-semibold"><%= cupoItem.getDescripcionTipoEstadia() %></span>
                                             <span class="badge <%= cupoItem.getCupo() > 0 ? "bg-success" : "bg-secondary" %> rounded-pill">
                                                 <%= cupoItem.getCupo() %> cupo(s)
                                             </span>
                                         </li>
-                                    <% } %>
-                                </ul>
-                            <% } else { %>
-                                <p class="small text-muted mb-3">Sin cupos configurados aún.</p>
-                            <% } %>
+                                <%  }
+                                   } %>
+                            </ul>
                             <a href="<%= request.getContextPath() %>/cupos-cochera-encargado?idCochera=<%= cocheraActual.getCodigo() %>"
                                class="btn btn-outline-primary btn-sm w-100 fw-bold">
                                 <i class="bi bi-pencil-square me-1"></i>Editar Cupos de esta Cochera
                             </a>
+                        </div>
+                    </div>
+
+                    <!-- 4. ALTA PRESENCIAL DE MENSUALISTA (ASIGNACIÓN DE BOX FIJO) -->
+                    <div class="card border-0 shadow-sm rounded-4 mt-4">
+                        <div class="card-header text-white py-3 rounded-top-4 d-flex justify-content-between align-items-center" style="background-color:#7e22ce;">
+                            <h6 class="mb-0 fw-bold">
+                                <i class="bi bi-person-plus-fill me-2"></i>Alta Presencial de Mensualista
+                            </h6>
+                            <span class="badge bg-light text-dark">
+                                <%= mensualistasCount %> / <%= cocheraActual.getCupoMensualistas() %>
+                            </span>
+                        </div>
+                        <div class="card-body p-3">
+                            <% boolean hayCupoMensual = cocheraActual.getCupoMensualistas() > mensualistasCount; %>
+                            <% if (listaPlanesMensualistas == null || listaPlanesMensualistas.isEmpty()) { %>
+                                <div class="alert alert-secondary small mb-0">
+                                    No existen planes activos configurados con box mensual garantizado.
+                                </div>
+                            <% } else if (!hayCupoMensual) { %>
+                                <div class="alert alert-warning small mb-2">
+                                    <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                                    Esta cochera alcanzó su cupo de mensualistas (<strong><%= mensualistasCount %> / <%= cocheraActual.getCupoMensualistas() %></strong>).
+                                    Ampliá el cupo desde <strong>Configurar Cupos</strong> para asignar nuevos boxes fijos.
+                                </div>
+                                <a href="<%= request.getContextPath() %>/cupos-cochera-encargado?idCochera=<%= cocheraActual.getCodigo() %>"
+                                   class="btn btn-outline-primary btn-sm w-100 fw-bold">
+                                    <i class="bi bi-sliders me-1"></i>Ampliar Cupo de Mensualistas
+                                </a>
+                            <% } else if (lugaresDisponiblesMensualista == null || lugaresDisponiblesMensualista.isEmpty()) { %>
+                                <div class="alert alert-warning small mb-0">
+                                    <i class="bi bi-exclamation-circle me-1"></i>
+                                    No hay boxes físicos libres en este momento para asignar a un nuevo mensualista.
+                                </div>
+                            <% } else { %>
+                                <form action="<%= request.getContextPath() %>/panel-encargado" method="POST">
+                                    <input type="hidden" name="accion" value="asignarMensualista">
+                                    <input type="hidden" name="codigoCochera" value="<%= cocheraActual.getCodigo() %>">
+
+                                    <div class="mb-2">
+                                        <label class="form-label small fw-bold text-muted mb-1">Cliente</label>
+                                        <select class="form-select form-select-sm" name="numeroUsuario" required>
+                                            <option value="" disabled selected>Seleccioná un cliente...</option>
+                                            <% if (listaClientesActivos != null) {
+                                                for (Usuario cli : listaClientesActivos) { %>
+                                                    <option value="<%= cli.getNumero() %>">
+                                                        <%= cli.getApellido() %>, <%= cli.getNombre() %> (<%= cli.getNombreUsuario() %>)
+                                                    </option>
+                                            <%  }
+                                               } %>
+                                        </select>
+                                    </div>
+
+                                    <div class="mb-2">
+                                        <label class="form-label small fw-bold text-muted mb-1">Plan Mensualista</label>
+                                        <select class="form-select form-select-sm" name="codigoPlan" required>
+                                            <option value="" disabled selected>Seleccioná el plan...</option>
+                                            <% for (TipoPlan pm : listaPlanesMensualistas) { %>
+                                                <option value="<%= pm.getCodigo() %>"><%= pm.getNombre() %></option>
+                                            <% } %>
+                                        </select>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label class="form-label small fw-bold text-muted mb-1">Box Fijo Probado y Disponible</label>
+                                        <select class="form-select form-select-sm" name="codigoLugar" required>
+                                            <option value="" disabled selected>Seleccioná un box libre...</option>
+                                            <% for (Lugar boxLibre : lugaresDisponiblesMensualista) { %>
+                                                <option value="<%= boxLibre.getCodigo() %>">
+                                                    Box #<%= boxLibre.getCodigo() %> - Piso <%= boxLibre.getNumeroPiso() %> (<%= boxLibre.getDescripcion() %>)
+                                                </option>
+                                            <% } %>
+                                        </select>
+                                    </div>
+
+                                    <button type="submit"
+                                            class="btn btn-sm w-100 fw-bold text-white"
+                                            style="background-color:#7e22ce;"
+                                            onclick="return confirm('¿Confirmás el alta presencial del mensualista y la asignación permanente del box seleccionado?');">
+                                        <i class="bi bi-check2-circle me-1"></i>Confirmar Alta y Asignar Box
+                                    </button>
+                                </form>
+                            <% } %>
                         </div>
                     </div>
 
@@ -333,6 +436,7 @@
                                 <span class="badge bg-success me-1">🟢 Libre</span>
                                 <span class="badge bg-danger me-1">🔴 En Cochera</span>
                                 <span class="badge bg-primary me-1">🔵 Salida Parcial</span>
+                                <span class="badge me-1 text-white" style="background-color:#7e22ce;">🟣 Mensualista</span>
                                 <span class="badge bg-secondary">⚫ Inactivo</span>
                             </div>
                         </div>
@@ -353,6 +457,7 @@
                                 <%  }
 
                                     Reserva rOcupante = (mapaOcupacion != null) ? mapaOcupacion.get(l.getCodigo()) : null;
+                                    Suscripcion sMensualista = (mapaMensualistas != null) ? mapaMensualistas.get(l.getCodigo()) : null;
                                     boolean esInactivo = "Inactivo".equalsIgnoreCase(l.getDescripcion());
                                     
                                     String claseBox = "box-libre";
@@ -363,6 +468,10 @@
                                         claseBox = "box-inactivo";
                                         iconoEstado = "bi-slash-circle text-secondary";
                                         textoEstado = "INACTIVO";
+                                    } else if (sMensualista != null) {
+                                        claseBox = "box-mensualista";
+                                        iconoEstado = "bi-star-fill";
+                                        textoEstado = "MENSUALISTA";
                                     } else if (rOcupante != null) {
                                         if (rOcupante.getEstado() == EstadoReserva.SALIDA_PARCIAL) {
                                             claseBox = "box-parcial";
@@ -383,7 +492,13 @@
                                             </div>
 
                                             <div class="my-1 text-center">
-                                                <% if (rOcupante != null) { %>
+                                                <% if (sMensualista != null) { %>
+                                                    <div class="badge text-white mb-1" style="background-color:#7e22ce;">MENSUALISTA</div>
+                                                    <div class="small fw-bold" style="font-size: 0.78rem;">
+                                                        <%= sMensualista.getUsuario().getApellido() %>, <%= sMensualista.getUsuario().getNombre() %>
+                                                    </div>
+                                                    <div class="text-muted" style="font-size: 0.7rem;"><%= sMensualista.getTipoPlan().getNombre() %></div>
+                                                <% } else if (rOcupante != null) { %>
                                                     <div class="badge bg-dark text-white fs-6 font-monospace"><%= rOcupante.getVehiculo().getPatente() %></div>
                                                     <div class="small mt-1" style="font-size: 0.72rem;">Hasta: <%= rOcupante.getFechaHastaTentativa().format(dtf) %></div>
                                                 <% } else { %>
@@ -395,7 +510,7 @@
                                             <div class="d-flex justify-content-between align-items-center mt-1 pt-1 border-top border-secondary border-opacity-25">
                                                 <small style="font-size: 0.7rem;">Piso <%= l.getNumeroPiso() %></small>
                                                 
-                                                <% if (rOcupante == null) { 
+                                                <% if (rOcupante == null && sMensualista == null) { 
                                                     String descEscapada = (l.getDescripcion() != null) ? l.getDescripcion().replace("'", "\\'") : "";
                                                 %>
                                                     <div class="d-flex align-items-center gap-2">

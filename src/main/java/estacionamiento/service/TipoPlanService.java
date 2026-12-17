@@ -37,6 +37,10 @@ public class TipoPlanService {
         if (plan.getReembolsoCancelacion24h() == null) {
             plan.setReembolsoCancelacion24h(Boolean.TRUE);
         }
+
+        if (plan.getIncluyeBoxMensual() == null) {
+            plan.setIncluyeBoxMensual(Boolean.FALSE);
+        }
     }
 
     public void registrarTipoPlan(TipoPlan nuevoTipoPlan) {
@@ -103,6 +107,9 @@ public class TipoPlanService {
         }
         if (planAActualizar.getReembolsoCancelacion24h() == null) {
             planAActualizar.setReembolsoCancelacion24h(planExistente.getReembolsoCancelacion24h());
+        }
+        if (planAActualizar.getIncluyeBoxMensual() == null) {
+            planAActualizar.setIncluyeBoxMensual(planExistente.getIncluyeBoxMensual());
         }
         validarYNormalizarReglas(planAActualizar);
 

@@ -30,6 +30,9 @@ public class Cochera {
 	
 	@Column(name = "fecha_baja")
 	private java.time.LocalDate fechaBaja;
+
+	@Column(name = "cupo_mensualistas", nullable = false)
+	private int cupoMensualistas = 0;
 	
 	@OneToMany(mappedBy = "cochera", targetEntity = Lugar.class)
 	private List<Lugar> lugares;
@@ -103,6 +106,14 @@ public class Cochera {
 
 	public void setFechaBaja(java.time.LocalDate fechaBaja) {
 	    this.fechaBaja = fechaBaja;
+	}
+
+	public int getCupoMensualistas() {
+	    return cupoMensualistas;
+	}
+
+	public void setCupoMensualistas(int cupoMensualistas) {
+	    this.cupoMensualistas = Math.max(0, cupoMensualistas);
 	}
 
 	public List<CocheraTipoEstadia> getCuposPorEstadia() {

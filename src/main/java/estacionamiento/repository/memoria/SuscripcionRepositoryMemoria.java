@@ -2,6 +2,7 @@ package estacionamiento.repository.memoria;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 import estacionamiento.domain.EstadoPago;
@@ -55,6 +56,8 @@ public class SuscripcionRepositoryMemoria implements SuscripcionRepository {
             existente.setFechaHasta(suscripcion.getFechaHasta());
             existente.setUltimoAvisoCicloHasta(suscripcion.getUltimoAvisoCicloHasta());
             existente.setTipoPlanSiguiente(suscripcion.getTipoPlanSiguiente());
+            existente.setCocheraFija(suscripcion.getCocheraFija());
+            existente.setLugarFijo(suscripcion.getLugarFijo());
             System.out.println("Memoria: Suscripción actualizada con éxito.");
         } else {
             throw new IllegalArgumentException("No se puede actualizar. No se encontró la suscripción.");
@@ -76,6 +79,35 @@ public class SuscripcionRepositoryMemoria implements SuscripcionRepository {
     public List<Suscripcion> obtenerPorEstado(EstadoSuscripcion estado) {
         return this.baseDeDatosMemoria.stream()
                 .filter(s -> s.getEstado() == estado)
+                .toList();
+    }
+
+    @Override
+    public Suscripcion buscarUltimaPorUsuario(int numeroUsuario) {
+        return this.baseDeDatosMemoria.stream()
+                .filter(s -> s.getId() != null && s.getId().getNumero() == numeroUsuario)
+                .max(Comparator.comparing(s -> s.getId().getFechaDesde()))
+                .orElse(null);
+    }
+
+    @Override
+    public boolean estaLugarAsignadoAMensualistaActivo(int codigoLugar) {
+        return this.baseDeDatosMemoria.stream()
+                .anyMatch(s -> s.getEstado() == EstadoSuscripcion.ACTIVA
+                        && s.getLugarFijo() != null
+                        && s.getLugarFijo().getCodigo() != null
+                        && s.getLugarFijo().getCodigo().equals(codigoLugar));
+    }
+
+    @Override
+    public List<Suscripcion> obtenerMensualistasActivosPorCochera(int codigoCochera) {
+        return this.baseDeDatosMemoria.stream()
+                .filter(s -> s.getEstado() == EstadoSuscripcion.ACTIVA
+                        && s.getCocheraFija() != null
+                        && s.getCocheraFija().getCodigo() != null
+                        && s.getCocheraFija().getCodigo().equals(codigoCochera)
+                        && s.getLugarFijo() != null)
+                .sorted(Comparator.comparingInt(s -> s.getLugarFijo().getCodigo()))
                 .toList();
     }
 

@@ -61,7 +61,7 @@
                     <i class="bi bi-moon-stars-fill me-1"></i>Guardia Nocturna · Autoservicio 24 hs
                 </span>
                 <h3 class="mb-1 fw-bold"><i class="bi bi-upc-scan me-2"></i>Control de Accesos</h3>
-                <span class="text-white-50 small">Escaneá tu Pase QR · Cobro digital automático con Mercado Pago</span>
+                <span class="text-white-50 small">Escaneá tu Pase QR (Reserva o Mensualista) o ingresá tu Patente · Cobro digital con Mercado Pago</span>
             </div>
 
             <div class="card-body p-4 p-md-5 text-center bg-white">
@@ -93,13 +93,13 @@
 
                 <!-- Input del Lector QR -->
                 <input type="text" id="lectorQR" class="form-control form-control-lg text-center mx-auto shadow-sm font-monospace"
-                       placeholder="[ Esperando escaneo QR... ]" autofocus autocomplete="off" style="max-width: 460px;">
+                       placeholder="[ Escaneá QR o ingresá patente mensualista... ]" autofocus autocomplete="off" style="max-width: 480px;">
 
                 <!-- Área dinámica de resultado / QR de pago -->
                 <div id="resultadoEscaneo" class="mt-4 pt-2" style="min-height: 150px;">
                     <div class="text-muted opacity-50 py-3">
                         <i class="bi bi-shield-lock" style="font-size: 3rem;"></i>
-                        <p class="mt-2 small mb-0">Terminal en espera. Acercá tu código QR al lector.</p>
+                        <p class="mt-2 small mb-0">Terminal en espera. Acercá tu código QR (Reserva o Mensualista) o ingresá tu patente.</p>
                     </div>
                 </div>
             </div>
@@ -162,26 +162,77 @@
             const valor = e.target.value.trim();
             if (!valor) return;
 
-            const datosQR = valor.split('|');
-            if (datosQR.length >= 4) {
-                const operacionSeleccionada = switchModo.checked ? 'SALIDA' : 'INGRESO';
-                procesarBarrera(
-                    operacionSeleccionada,
-                    datosQR[0].trim(),
-                    datosQR[1].trim(),
-                    datosQR[2].trim(),
-                    datosQR[3].trim()
-                );
+            const operacionSeleccionada = switchModo.checked ? 'SALIDA' : 'INGRESO';
+
+            // 1. Mensualista por QR estructurado (SUSC|ID_USUARIO|CODIGO_PLAN|PATENTE) o patente directa (sin '|')
+            if (valor.toUpperCase().startsWith('SUSC|') || !valor.includes('|')) {
+                procesarBarreraMensualista(operacionSeleccionada, valor);
             } else {
-                resultadoDiv.innerHTML =
-                    '<div class="alert alert-warning py-3 rounded-4">' +
-                        '<i class="bi bi-exclamation-triangle-fill me-2"></i>QR inválido o incompleto.' +
-                    '</div>';
+                const datosQR = valor.split('|');
+                if (datosQR.length >= 4) {
+                    procesarBarrera(
+                        operacionSeleccionada,
+                        datosQR[0].trim(),
+                        datosQR[1].trim(),
+                        datosQR[2].trim(),
+                        datosQR[3].trim()
+                    );
+                } else {
+                    resultadoDiv.innerHTML =
+                        '<div class="alert alert-warning py-3 rounded-4">' +
+                            '<i class="bi bi-exclamation-triangle-fill me-2"></i>QR inválido o incompleto.' +
+                        '</div>';
+                }
             }
 
             e.target.value = '';
             if (!lectorQR.disabled) e.target.focus();
         });
+
+        function procesarBarreraMensualista(operacion, codigoQRoPatente) {
+            limpiarTimers();
+
+            resultadoDiv.innerHTML =
+                '<div class="py-3">' +
+                    '<div class="spinner-border text-primary" role="status"></div>' +
+                    '<p class="mt-2 text-primary fw-bold mb-0">Validando abono mensualista...</p>' +
+                '</div>';
+
+            fetch(CONTEXT_PATH + '/api/control-barrera', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: new URLSearchParams({
+                    'tipoAcceso': 'MENSUALISTA',
+                    'operacion': operacion,
+                    'codigoQRoPatente': codigoQRoPatente
+                })
+            })
+            .then(function (response) {
+                const status = response.status;
+                return response.json().then(function (data) { return { status: status, data: data }; });
+            })
+            .then(function (res) {
+                if (res.status === 200) {
+                    mostrarAccesoConcedido(res.data.mensaje, true, res.data.enPeriodoDeGracia);
+                } else {
+                    lectorQR.disabled = false;
+                    switchModo.disabled = false;
+                    resultadoDiv.innerHTML =
+                        '<div class="alert alert-danger p-4 rounded-4 shadow-sm">' +
+                            '<i class="bi bi-x-octagon-fill d-block mb-2 text-danger" style="font-size: 2.5rem;"></i>' +
+                            '<h5 class="fw-bold mb-1">Acceso Mensualista Denegado</h5>' +
+                            '<p class="fw-semibold mt-2 mb-0">' + (res.data.error || 'No se pudo validar la suscripción mensual.') + '</p>' +
+                        '</div>';
+                    lectorQR.focus();
+                }
+            })
+            .catch(function (error) {
+                lectorQR.disabled = false;
+                switchModo.disabled = false;
+                resultadoDiv.innerHTML =
+                    '<div class="alert alert-dark rounded-4">Error de conexión con la central: ' + error.message + '</div>';
+            });
+        }
 
         function procesarBarrera(operacion, patente, usuario, tipoEstadia, fechaDesde) {
             limpiarTimers();
@@ -236,13 +287,21 @@
             });
         }
 
-        function mostrarAccesoConcedido(mensaje) {
+        function mostrarAccesoConcedido(mensaje, esMensualista, enPeriodoDeGracia) {
             limpiarTimers();
             lectorQR.disabled = false;
             switchModo.disabled = false;
 
+            const badgeMensualista = esMensualista
+                ? '<span class="badge rounded-pill mb-2 px-3 py-1" style="background-color:#7e22ce;">Abono Mensualista</span>'
+                : '';
+            const claseAlert = enPeriodoDeGracia
+                ? 'alert-warning border-warning text-dark'
+                : 'alert-success border-success text-success';
+
             resultadoDiv.innerHTML =
-                '<div class="alert alert-success border-success text-success p-4 rounded-4 shadow-sm">' +
+                '<div class="alert ' + claseAlert + ' p-4 rounded-4 shadow-sm">' +
+                    badgeMensualista +
                     '<i class="bi bi-check-circle-fill d-block mb-2" style="font-size: 2.8rem;"></i>' +
                     '<h4 class="fw-bold mb-1">BARRERA ABIERTA</h4>' +
                     '<p class="mb-2">' + mensaje + '</p>' +
