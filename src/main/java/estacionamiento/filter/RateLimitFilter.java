@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import estacionamiento.util.JsonResponseUtil;
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.FilterConfig;
@@ -29,7 +30,7 @@ import jakarta.servlet.http.HttpSession;
  * - POST /recuperar-clave: máx. 3 solicitudes por hora por IP y por IP+correo.
  * - POST /restablecer-clave: máx. 5 intentos cada 15 minutos por IP.
  */
-@WebFilter(urlPatterns = { "/login", "/recuperar-clave", "/restablecer-clave" })
+@WebFilter(urlPatterns = { "/login", "/recuperar-clave", "/restablecer-clave", "/api/v1/auth/login" })
 public class RateLimitFilter implements Filter {
 
     public static final int HTTP_TOO_MANY_REQUESTS = 429;
@@ -83,6 +84,11 @@ public class RateLimitFilter implements Filter {
 
         if ("/login".equals(path)) {
             manejarRateLimitLogin(req, res, chain, ip);
+            return;
+        }
+
+        if ("/api/v1/auth/login".equals(path)) {
+            manejarRateLimitLoginApi(req, res, chain, ip);
             return;
         }
 
@@ -155,6 +161,26 @@ public class RateLimitFilter implements Filter {
             if (claveUsuario != null) {
                 registrarIntento(claveUsuario, VENTANA_LOGIN);
             }
+        }
+    }
+
+    private void manejarRateLimitLoginApi(HttpServletRequest req, HttpServletResponse res, FilterChain chain, String ip)
+            throws IOException, ServletException {
+        String claveIp = "login:api:ip:" + ip;
+        long retrySec = segundosBloqueoSiExcede(claveIp, MAX_LOGIN_FALLIDOS, VENTANA_LOGIN);
+        if (retrySec > 0) {
+            res.setHeader("Retry-After", String.valueOf(retrySec));
+            JsonResponseUtil.enviarError(res, HTTP_TOO_MANY_REQUESTS,
+                "Demasiados intentos fallidos de inicio de sesión. Esperá unos minutos antes de reintentar.");
+            return;
+        }
+
+        chain.doFilter(req, res);
+
+        if (res.getStatus() >= 400) {
+            registrarIntento(claveIp, VENTANA_LOGIN);
+        } else if (res.getStatus() == HttpServletResponse.SC_OK) {
+            historialIntentos.remove(claveIp);
         }
     }
 
