@@ -215,33 +215,46 @@
                                                     <% } %>
                                                 </td>
                                                 <td>
+                                                    <%
+                                                        boolean actorEsAdmin = (usuarioSesion != null && usuarioSesion.getRol() == RolesUsuario.ADMIN);
+                                                        boolean filaEsAdmin = (u.getRol() == RolesUsuario.ADMIN);
+                                                        boolean esMiPropiaCuenta = (usuarioSesion != null && usuarioSesion.getNumero() != null
+                                                                && usuarioSesion.getNumero().equals(u.getNumero()));
+                                                        boolean puedeGestionarFila = actorEsAdmin || !filaEsAdmin;
+                                                    %>
                                                     <div class="d-flex justify-content-center gap-2">
-                                                        <button type="button" class="btn btn-warning btn-sm text-dark" 
-                                                                title="Editar Usuario"
-                                                                onclick="cargarDatosEdicion('<%= u.getNumero() %>', '<%= u.getNombre() %>', '<%= u.getApellido() %>', '<%= u.getNombreUsuario() %>', '<%= u.getRol() != null ? u.getRol().name() : "" %>', '<%= u.getMail() %>', '<%= u.getMailRecuperacion() != null ? u.getMailRecuperacion() : "" %>', '<%= u.getNumeroTelefono() != null ? u.getNumeroTelefono() : "" %>', '<%= u.getDireccion() != null ? u.getDireccion() : "" %>')">
-                                                            <i class="bi bi-pencil-square"></i>
-                                                        </button>
-                                                    
-                                                        <% if (u.getFechaBaja() != null) { %>
-                                                            <form action="<%= request.getContextPath() %>/usuarios" method="POST" class="m-0">
-                                                                <input type="hidden" name="accion" value="altaLogica">
-                                                                <input type="hidden" name="numero" value="<%= u.getNumero() %>">
-                                                                <button type="submit" class="btn btn-outline-success btn-sm" 
-                                                                        title="Reactivar Usuario"
-                                                                        onclick="return confirm('¿Seguro que deseas volver a dar de alta a este usuario?');">
-                                                                    <i class="bi bi-check-circle"></i>
-                                                                </button>
-                                                            </form>
+                                                        <% if (puedeGestionarFila) { %>
+                                                            <button type="button" class="btn btn-warning btn-sm text-dark" 
+                                                                    title="Editar Usuario"
+                                                                    onclick="cargarDatosEdicion('<%= u.getNumero() %>', '<%= u.getNombre() %>', '<%= u.getApellido() %>', '<%= u.getNombreUsuario() %>', '<%= u.getRol() != null ? u.getRol().name() : "" %>', '<%= u.getMail() %>', '<%= u.getMailRecuperacion() != null ? u.getMailRecuperacion() : "" %>', '<%= u.getNumeroTelefono() != null ? u.getNumeroTelefono() : "" %>', '<%= u.getDireccion() != null ? u.getDireccion() : "" %>')">
+                                                                <i class="bi bi-pencil-square"></i>
+                                                            </button>
+                                                        
+                                                            <% if (u.getFechaBaja() != null) { %>
+                                                                <form action="<%= request.getContextPath() %>/usuarios" method="POST" class="m-0">
+                                                                    <input type="hidden" name="accion" value="altaLogica">
+                                                                    <input type="hidden" name="numero" value="<%= u.getNumero() %>">
+                                                                    <button type="submit" class="btn btn-outline-success btn-sm" 
+                                                                            title="Reactivar Usuario"
+                                                                            onclick="return confirm('¿Seguro que deseas volver a dar de alta a este usuario?');">
+                                                                        <i class="bi bi-check-circle"></i>
+                                                                    </button>
+                                                                </form>
+                                                            <% } else if (!esMiPropiaCuenta) { %>
+                                                                <form action="<%= request.getContextPath() %>/usuarios" method="POST" class="m-0">
+                                                                    <input type="hidden" name="accion" value="bajaLogica">
+                                                                    <input type="hidden" name="numero" value="<%= u.getNumero() %>">
+                                                                    <button type="submit" class="btn btn-outline-danger btn-sm" 
+                                                                            title="Dar de Baja"
+                                                                            onclick="return confirm('¿Seguro que deseas dar de baja a este usuario?');">
+                                                                        <i class="bi bi-ban"></i>
+                                                                    </button>
+                                                                </form>
+                                                            <% } %>
                                                         <% } else { %>
-                                                            <form action="<%= request.getContextPath() %>/usuarios" method="POST" class="m-0">
-                                                                <input type="hidden" name="accion" value="bajaLogica">
-                                                                <input type="hidden" name="numero" value="<%= u.getNumero() %>">
-                                                                <button type="submit" class="btn btn-outline-danger btn-sm" 
-                                                                        title="Dar de Baja"
-                                                                        onclick="return confirm('¿Seguro que deseas dar de baja a este usuario?');">
-                                                                    <i class="bi bi-ban"></i>
-                                                                </button>
-                                                            </form>
+                                                            <span class="badge bg-secondary bg-opacity-25 text-secondary" title="Solo un ADMIN puede gestionar cuentas de administrador">
+                                                                <i class="bi bi-shield-lock-fill me-1"></i>Protegido
+                                                            </span>
                                                         <% } %>
                                                     </div>
                                                 </td>

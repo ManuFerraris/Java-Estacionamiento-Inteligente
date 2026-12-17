@@ -67,6 +67,11 @@ public class PerfilUserServlet extends HttpServlet {
 
             usuarioService.actualizar(usuarioLogueado.getNumero(), usuarioEditado);
 
+            // Si el usuario cambió su contraseña, rotamos el ID de sesión (SEC-09)
+            if (nuevaContrasenia != null && !nuevaContrasenia.trim().isEmpty()) {
+                request.changeSessionId();
+            }
+
             usuarioLogueado.setNombre(usuarioEditado.getNombre());
             usuarioLogueado.setApellido(usuarioEditado.getApellido());
             usuarioLogueado.setMail(usuarioEditado.getMail());

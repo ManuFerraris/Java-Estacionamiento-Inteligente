@@ -1,8 +1,12 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8"%>
+<%@ page import="java.util.List" %>
+<%@ page import="estacionamiento.domain.Cochera" %>
 <%@ page import="estacionamiento.domain.Usuario" %>
 <%@ page import="estacionamiento.domain.RolesUsuario" %>
 <%
     Usuario uTerminal = (Usuario) session.getAttribute("usuarioLogueado");
+    Cochera cocheraTerminal = (Cochera) request.getAttribute("cocheraTerminal");
+    List<Cochera> cocherasAutorizadas = (List<Cochera>) request.getAttribute("cocherasAutorizadas");
     String rutaVolver = (uTerminal != null && uTerminal.getRol() == RolesUsuario.ENCARGADO)
                         ? request.getContextPath() + "/panel-encargado"
                         : request.getContextPath() + "/dashboard-oficina";
@@ -61,7 +65,25 @@
                     <i class="bi bi-moon-stars-fill me-1"></i>Guardia Nocturna · Autoservicio 24 hs
                 </span>
                 <h3 class="mb-1 fw-bold"><i class="bi bi-upc-scan me-2"></i>Control de Accesos</h3>
-                <span class="text-white-50 small">Escaneá tu Pase QR (Reserva o Mensualista) o ingresá tu Patente · Cobro digital con Mercado Pago</span>
+                <span class="text-white-50 small d-block">Escaneá tu Pase QR (Reserva o Mensualista) o ingresá tu Patente · Cobro digital con Mercado Pago</span>
+                <% if (cocheraTerminal != null) { %>
+                    <div class="mt-2 d-flex justify-content-center align-items-center gap-2 flex-wrap">
+                        <span class="badge bg-primary bg-opacity-75 px-3 py-1">
+                            <i class="bi bi-building me-1"></i>Sede activa: <%= cocheraTerminal.getNombre() %>
+                        </span>
+                        <% if (cocherasAutorizadas != null && cocherasAutorizadas.size() > 1) { %>
+                            <form action="<%= request.getContextPath() %>/terminal-barrera" method="GET" class="m-0">
+                                <select name="idCochera" class="form-select form-select-sm bg-dark text-white border-secondary" onchange="this.form.submit()">
+                                    <% for (Cochera c : cocherasAutorizadas) { %>
+                                        <option value="<%= c.getCodigo() %>" <%= c.getCodigo().equals(cocheraTerminal.getCodigo()) ? "selected" : "" %>>
+                                            Cambiar sede: <%= c.getNombre() %>
+                                        </option>
+                                    <% } %>
+                                </select>
+                            </form>
+                        <% } %>
+                    </div>
+                <% } %>
             </div>
 
             <div class="card-body p-4 p-md-5 text-center bg-white">

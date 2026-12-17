@@ -71,13 +71,13 @@ public class UsuarioServlet extends HttpServlet {
 			switch (accion) {
 				case "altaLogica":
 					int numeroAlta = Integer.parseInt(request.getParameter("numero"));
-					usuarioService.darDeAltaPostBaja(numeroAlta);
+					usuarioService.darDeAltaPostBaja(numeroAlta, usuarioActor);
 					request.getSession().setAttribute("exito", "El usuario fue reactivado correctamente.");
 					break;
 	                
 				case "bajaLogica":
 					int numeroBaja = Integer.parseInt(request.getParameter("numero"));
-					usuarioService.darDeBaja(numeroBaja);
+					usuarioService.darDeBaja(numeroBaja, usuarioActor);
 					request.getSession().setAttribute("exito", "El usuario fue dado de baja correctamente.");
 					break;
 

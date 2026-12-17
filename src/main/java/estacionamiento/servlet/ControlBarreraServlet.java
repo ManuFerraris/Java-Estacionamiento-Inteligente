@@ -3,7 +3,9 @@ package estacionamiento.servlet;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.time.LocalDateTime;
+import java.util.List;
 
+import estacionamiento.domain.Cochera;
 import estacionamiento.domain.EstadoPago;
 import estacionamiento.domain.Pago;
 import estacionamiento.domain.Reserva;
@@ -12,6 +14,8 @@ import estacionamiento.domain.Usuario;
 import estacionamiento.domain.claves.ReservaId;
 import estacionamiento.dto.AccesoMensualistaDTO;
 import estacionamiento.dto.SalidaDTO;
+import estacionamiento.repository.mysql.AsignacionCocheraRepositoryMySQL;
+import estacionamiento.repository.mysql.CocheraRepositoryMySQL;
 import estacionamiento.repository.mysql.CocheraTipoEstadiaRepositoryMySQL;
 import estacionamiento.repository.mysql.LugarRepositoryMySQL;
 import estacionamiento.repository.mysql.PagoRepositoryMySQL;
@@ -25,6 +29,8 @@ import estacionamiento.repository.mysql.TipoPlanRepositoryMySQL;
 import estacionamiento.repository.mysql.UsuarioRepositoryMySQL;
 import estacionamiento.repository.mysql.VehiculoRepositoryMySQL;
 
+import estacionamiento.service.AsignacionCocheraService;
+import estacionamiento.service.CocheraService;
 import estacionamiento.service.ReservaService;
 import estacionamiento.service.SuscripcionService;
 import estacionamiento.util.AppLogger;
@@ -45,6 +51,8 @@ public class ControlBarreraServlet extends HttpServlet {
 
     private ReservaService reservaService;
     private SuscripcionService suscripcionService;
+    private AsignacionCocheraService asignacionService;
+    private CocheraService cocheraService;
     private VehiculoRepositoryMySQL vehiculoRepo;
     private TipoEstadiaRepositoryMySQL tipoEstadiaRepo;
     private ReservaRepositoryMySQL reservaRepo;
@@ -58,10 +66,26 @@ public class ControlBarreraServlet extends HttpServlet {
         this.reservaRepo = new ReservaRepositoryMySQL();
         this.pagoRepo = new PagoRepositoryMySQL();
         this.notiService = new NotificacionService();
+        CocheraRepositoryMySQL cocheraRepo = new CocheraRepositoryMySQL();
+        UsuarioRepositoryMySQL usuarioRepo = new UsuarioRepositoryMySQL();
+        LugarRepositoryMySQL lugarRepo = new LugarRepositoryMySQL();
+        CocheraTipoEstadiaRepositoryMySQL cocheraTipoEstadiaRepo = new CocheraTipoEstadiaRepositoryMySQL();
+
+        this.asignacionService = new AsignacionCocheraService(
+            new AsignacionCocheraRepositoryMySQL(),
+            usuarioRepo,
+            cocheraRepo
+        );
+        this.cocheraService = new CocheraService(
+            cocheraRepo,
+            cocheraTipoEstadiaRepo,
+            lugarRepo,
+            this.tipoEstadiaRepo
+        );
         
         this.suscripcionService = new SuscripcionService(
             new SuscripcionRepositoryMySQL(), 
-            new UsuarioRepositoryMySQL(), 
+            usuarioRepo, 
             new TipoPlanRepositoryMySQL(), 
             new PrecioHistoricoTPRepositoryMySQL(), 
             new PagoSuscripcionRepositoryMySQL() 
@@ -69,16 +93,49 @@ public class ControlBarreraServlet extends HttpServlet {
         
         this.reservaService = new ReservaService(
             this.reservaRepo, 
-            new LugarRepositoryMySQL(), 
+            lugarRepo, 
             this.vehiculoRepo, 
-            new UsuarioRepositoryMySQL(), 
+            usuarioRepo, 
             this.tipoEstadiaRepo, 
             new PrecioHistoricoTVRepositoryMySQL(), 
             this.suscripcionService,
             this.pagoRepo,
             this.notiService,
-            new CocheraTipoEstadiaRepositoryMySQL()
+            cocheraTipoEstadiaRepo
         );
+    }
+
+    private Integer resolverCocheraAutorizadaTerminal(HttpServletRequest request) {
+        HttpSession session = request.getSession(false);
+        Usuario usuario = (session != null) ? (Usuario) session.getAttribute("usuarioLogueado") : null;
+        if (usuario == null) {
+            throw new SecurityException("Terminal no autorizada.");
+        }
+
+        List<Cochera> autorizadas = (usuario.getRol() == RolesUsuario.ADMIN)
+                ? cocheraService.obtenerTodasActivas()
+                : asignacionService.obtenerCocherasDeEncargado(usuario.getNumero()).stream()
+                        .filter(c -> c.getFechaBaja() == null)
+                        .toList();
+
+        if (autorizadas.isEmpty()) {
+            throw new SecurityException("No tenés ninguna cochera activa asignada para operar la barrera.");
+        }
+
+        Integer cocheraTerminalId = (Integer) session.getAttribute("cocheraTerminalId");
+        if (cocheraTerminalId != null) {
+            for (Cochera c : autorizadas) {
+                if (c.getCodigo() != null && c.getCodigo().equals(cocheraTerminalId)) {
+                    return cocheraTerminalId;
+                }
+            }
+            throw new SecurityException("La terminal ya no cuenta con autorización vigente sobre la cochera configurada.");
+        }
+
+        // Si el encargado no pasó previamente por /terminal-barrera, fijamos su primera cochera autorizada en sesión
+        Integer primeraAutorizada = autorizadas.get(0).getCodigo();
+        session.setAttribute("cocheraTerminalId", primeraAutorizada);
+        return primeraAutorizada;
     }
     
     private boolean tienePermisoTerminal(HttpServletRequest request) {
@@ -137,6 +194,9 @@ public class ControlBarreraServlet extends HttpServlet {
         }
         
         try {
+            // Asociamos la operación a la cochera autorizada de la terminal en HttpSession (anti-IDOR SEC-05)
+            Integer codigoCocheraTerminal = resolverCocheraAutorizadaTerminal(request);
+
             // Capturamos el nuevo parámetro que nos dice qué hacer
             String operacion = request.getParameter("operacion"); // "INGRESO" o "SALIDA"
             String tipoAcceso = request.getParameter("tipoAcceso");
@@ -159,14 +219,8 @@ public class ControlBarreraServlet extends HttpServlet {
                         ? codigoQRoPatente
                         : ((codigoQR != null && !codigoQR.trim().isEmpty()) ? codigoQR : patenteParam);
 
-                Integer codigoCocheraOpcional = null;
-                String codigoCocheraParam = request.getParameter("codigoCochera");
-                if (codigoCocheraParam != null && !codigoCocheraParam.trim().isEmpty()) {
-                    codigoCocheraOpcional = Integer.parseInt(codigoCocheraParam.trim());
-                }
-
                 AccesoMensualistaDTO acceso = suscripcionService.validarAccesoBarreraMensualista(
-                    entradaMensualista, operacion, codigoCocheraOpcional
+                    entradaMensualista, operacion, codigoCocheraTerminal
                 );
 
                 response.setStatus(HttpServletResponse.SC_OK);
@@ -187,14 +241,8 @@ public class ControlBarreraServlet extends HttpServlet {
             Integer numeroTipoEstadia = Integer.parseInt(numeroTipoEstadiaParam.trim());
             LocalDateTime fechaDesde = LocalDateTime.parse(fechaDesdeParam.trim());
             
-            // Mi DEBUG
-            System.out.println("==== MI DEBUG DE DATOS PARA BUSCAR EN MYSQL ====");
-            System.out.println("Patente: [" + patente + "]");
-            System.out.println("Usuario: [" + numeroUsuario + "]");
-            System.out.println("Tipo Estadia: [" + numeroTipoEstadia + "]");
-            System.out.println("Fecha Desde: [" + fechaDesde + "]");
-            
             ReservaId idReserva = new ReservaId(patente, numeroUsuario, numeroTipoEstadia, fechaDesde);
+            reservaService.validarReservaPerteneceACochera(idReserva, codigoCocheraTerminal);
             
             if ("INGRESO".equals(operacion)) {
                 reservaService.registrarIngreso(idReserva);
@@ -244,6 +292,9 @@ public class ControlBarreraServlet extends HttpServlet {
                 throw new IllegalArgumentException("Operación de barrera no reconocida.");
             }
 
+        } catch (SecurityException e) {
+            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+            out.print("{\"error\": \"" + escaparJson(e.getMessage()) + "\"}");
         } catch (IllegalArgumentException e) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             out.print("{\"error\": \"" + escaparJson(e.getMessage()) + "\"}");

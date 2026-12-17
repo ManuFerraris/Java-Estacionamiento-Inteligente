@@ -24,21 +24,27 @@ import estacionamiento.repository.mysql.ReporteFinancieroRepository;
 public class ReporteFinancieroServlet extends HttpServlet {
 	
     private static final long serialVersionUID = 1L;
-    private ReporteFinancieroRepository reporteFincancieroRepo;
-    private ReporteFinancieroService reporteService = new ReporteFinancieroService(reporteFincancieroRepo);
+    private ReporteFinancieroRepository reporteFinancieroRepo;
+    private ReporteFinancieroService reporteService;
+
+    @Override
+    public void init() throws ServletException {
+        this.reporteFinancieroRepo = new ReporteFinancieroRepository();
+        this.reporteService = new ReporteFinancieroService(this.reporteFinancieroRepo);
+    }
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
         HttpSession session = request.getSession(false);
         
         if (session == null || session.getAttribute("usuarioLogueado") == null) {
-            response.sendRedirect(request.getContextPath() + "/login.jsp");
+            response.sendRedirect(request.getContextPath() + "/login");
             return;
         }
         
         Usuario usuarioSesion = (Usuario) session.getAttribute("usuarioLogueado");
-        if (usuarioSesion.getRol() == RolesUsuario.CLIENTE) {
-            response.sendError(HttpServletResponse.SC_FORBIDDEN, "Acceso denegado.");
+        if (usuarioSesion.getRol() != RolesUsuario.ADMIN) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN, "Acceso exclusivo para administradores.");
             return;
         }
 

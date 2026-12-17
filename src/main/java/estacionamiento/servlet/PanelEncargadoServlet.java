@@ -253,20 +253,21 @@ public class PanelEncargadoServlet extends HttpServlet {
         String sufijoRedirect = (idCocheraActual != null && !idCocheraActual.isEmpty()) ? "?idCochera=" + idCocheraActual : "";
         
         try {
-            // Validación anti-IDOR: si se envía codigoCochera, debe pertenecer a las cocheras autorizadas del usuario
-            if (idCocheraActual != null && !idCocheraActual.trim().isEmpty()) {
-                int idCocheraSol = Integer.parseInt(idCocheraActual.trim());
-                List<Cochera> cocherasAutorizadas = obtenerCocherasAutorizadas(usuario);
-                if (buscarCocheraEnLista(cocherasAutorizadas, idCocheraSol) == null) {
-                    response.sendError(HttpServletResponse.SC_FORBIDDEN, "No tienes autorización para operar sobre esta cochera.");
-                    return;
-                }
+            // Validación anti-IDOR (SEC-05): toda operación POST exige codigoCochera autorizado
+            if (idCocheraActual == null || idCocheraActual.trim().isEmpty()) {
+                response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Debe indicar una cochera válida para operar.");
+                return;
+            }
+            int codigoCocheraAutorizada = Integer.parseInt(idCocheraActual.trim());
+            List<Cochera> cocherasAutorizadas = obtenerCocherasAutorizadas(usuario);
+            if (buscarCocheraEnLista(cocherasAutorizadas, codigoCocheraAutorizada) == null) {
+                response.sendError(HttpServletResponse.SC_FORBIDDEN, "No tienes autorización para operar sobre esta cochera.");
+                return;
             }
 
             if ("asignarMensualista".equals(accion)) {
                 int numeroUsuario = Integer.parseInt(request.getParameter("numeroUsuario"));
                 int codigoPlan = Integer.parseInt(request.getParameter("codigoPlan"));
-                int codigoCochera = Integer.parseInt(idCocheraActual.trim());
                 String codigoLugarParam = request.getParameter("codigoLugar");
                 if (codigoLugarParam == null || codigoLugarParam.trim().isEmpty()) {
                     throw new IllegalArgumentException("Debés seleccionar un box físico específico para asignar al mensualista.");
@@ -274,29 +275,24 @@ public class PanelEncargadoServlet extends HttpServlet {
                 int codigoLugar = Integer.parseInt(codigoLugarParam.trim());
 
                 ResultadoCambioPlanDTO resultado = suscripcionService.cambiarOContratarPlanPorOperador(
-                    numeroUsuario, codigoPlan, codigoCochera, codigoLugar, usuario.getRol()
+                    numeroUsuario, codigoPlan, codigoCocheraAutorizada, codigoLugar, usuario.getRol()
                 );
                 request.getSession().setAttribute("exito", resultado.getMensaje());
 
             } else if ("accesoMensualista".equals(accion)) {
                 String entrada = request.getParameter("codigoQRoPatente");
                 String operacion = request.getParameter("operacion");
-                Integer codigoCochera = (idCocheraActual != null && !idCocheraActual.trim().isEmpty())
-                        ? Integer.parseInt(idCocheraActual.trim())
-                        : null;
-                AccesoMensualistaDTO acceso = suscripcionService.validarAccesoBarreraMensualista(entrada, operacion, codigoCochera);
+                AccesoMensualistaDTO acceso = suscripcionService.validarAccesoBarreraMensualista(entrada, operacion, codigoCocheraAutorizada);
                 request.getSession().setAttribute("exito", acceso.getMensaje());
 
             } else if ("registrarIngreso".equals(accion)) {
                 String codigoQR = request.getParameter("codigoQR");
                 if (esEntradaMensualista(codigoQR)) {
-                    Integer codigoCochera = (idCocheraActual != null && !idCocheraActual.trim().isEmpty())
-                            ? Integer.parseInt(idCocheraActual.trim())
-                            : null;
-                    AccesoMensualistaDTO acceso = suscripcionService.validarAccesoBarreraMensualista(codigoQR, "INGRESO", codigoCochera);
+                    AccesoMensualistaDTO acceso = suscripcionService.validarAccesoBarreraMensualista(codigoQR, "INGRESO", codigoCocheraAutorizada);
                     request.getSession().setAttribute("exito", acceso.getMensaje());
                 } else {
                     ReservaId idReserva = construirReservaIdDesdeRequest(request);
+                    reservaService.validarReservaPerteneceACochera(idReserva, codigoCocheraAutorizada);
                     reservaService.registrarIngreso(idReserva);
                     request.getSession().setAttribute("exito", "¡Ingreso registrado! Barrera abierta para la patente " + idReserva.getPatenteVehiculo());
                 }
@@ -304,13 +300,11 @@ public class PanelEncargadoServlet extends HttpServlet {
             } else if ("procesarSalida".equals(accion)) {
                 String codigoQR = request.getParameter("codigoQR");
                 if (esEntradaMensualista(codigoQR)) {
-                    Integer codigoCochera = (idCocheraActual != null && !idCocheraActual.trim().isEmpty())
-                            ? Integer.parseInt(idCocheraActual.trim())
-                            : null;
-                    AccesoMensualistaDTO acceso = suscripcionService.validarAccesoBarreraMensualista(codigoQR, "SALIDA", codigoCochera);
+                    AccesoMensualistaDTO acceso = suscripcionService.validarAccesoBarreraMensualista(codigoQR, "SALIDA", codigoCocheraAutorizada);
                     request.getSession().setAttribute("exito", acceso.getMensaje());
                 } else {
                     ReservaId idReserva = construirReservaIdDesdeRequest(request);
+                    reservaService.validarReservaPerteneceACochera(idReserva, codigoCocheraAutorizada);
                     boolean esDefinitiva = Boolean.parseBoolean(request.getParameter("esDefinitiva"));
                     
                     SalidaDTO resultado = reservaService.procesarIntentoSalida(idReserva, esDefinitiva);
@@ -326,6 +320,7 @@ public class PanelEncargadoServlet extends HttpServlet {
                 
             } else if ("cobrarEfectivo".equals(accion)) {
                 ReservaId idReserva = construirReservaIdDesdeRequest(request);
+                reservaService.validarReservaPerteneceACochera(idReserva, codigoCocheraAutorizada);
                 String tipoPagoParam = request.getParameter("tipoPago");
                 TipoPago tipoPago = (tipoPagoParam != null && !tipoPagoParam.isEmpty())
                         ? TipoPago.valueOf(tipoPagoParam)
@@ -342,6 +337,7 @@ public class PanelEncargadoServlet extends HttpServlet {
                 response.setCharacterEncoding("UTF-8");
                 try {
                     ReservaId idReserva = construirReservaIdDesdeRequest(request);
+                    reservaService.validarReservaPerteneceACochera(idReserva, codigoCocheraAutorizada);
                     Reserva reserva = reservaService.obtenerReservaConDeudaPendiente(idReserva);
                     Pago pagoPendiente = reserva.getPagoSaldo();
 
@@ -357,6 +353,10 @@ public class PanelEncargadoServlet extends HttpServlet {
                     String json = "{\"ok\":true,\"idPago\":" + pagoPendiente.getNumero()
                                 + ",\"urlCheckout\":\"" + urlCheckout + "\"}";
                     response.getWriter().write(json);
+                } catch (SecurityException se) {
+                    response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                    String msg = (se.getMessage() != null) ? se.getMessage().replace("\"", "'") : "Sin autorización.";
+                    response.getWriter().write("{\"ok\":false,\"error\":\"" + msg + "\"}");
                 } catch (Exception e) {
                     AppLogger.error("Error al generar QR de Mercado Pago en barrera", e);
                     response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
@@ -367,6 +367,7 @@ public class PanelEncargadoServlet extends HttpServlet {
 
             } else if ("liberarPorMP".equals(accion)) {
                 ReservaId idReserva = construirReservaIdDesdeRequest(request);
+                reservaService.validarReservaPerteneceACochera(idReserva, codigoCocheraAutorizada);
                 SalidaDTO salida = reservaService.liberarBarreraPorPagoMP(idReserva);
 
                 request.getSession().setAttribute("exito", salida.getMensaje());
@@ -374,11 +375,10 @@ public class PanelEncargadoServlet extends HttpServlet {
                 request.getSession().removeAttribute("montoPendientePago"); 
                 
             } else if ("crearLugar".equals(accion)) {
-                int codigoCochera = Integer.parseInt(request.getParameter("codigoCochera"));
                 int piso = Integer.parseInt(request.getParameter("numeroPiso"));
                 String descripcion = request.getParameter("descripcion");
 
-                Cochera cochera = cocheraRepo.buscarPorClave(codigoCochera);
+                Cochera cochera = cocheraRepo.buscarPorClave(codigoCocheraAutorizada);
                 if (cochera == null) {
                     throw new IllegalArgumentException("La cochera seleccionada no es válida.");
                 }
@@ -393,7 +393,6 @@ public class PanelEncargadoServlet extends HttpServlet {
                 
             } else if ("editarLugar".equals(accion)) {
                 int codigoLugar = Integer.parseInt(request.getParameter("codigoLugar"));
-                int codigoCochera = Integer.parseInt(request.getParameter("codigoCochera"));
                 int piso = Integer.parseInt(request.getParameter("numeroPiso"));
                 String descripcion = request.getParameter("descripcion");
 
@@ -401,7 +400,7 @@ public class PanelEncargadoServlet extends HttpServlet {
                     throw new IllegalArgumentException("La descripción del lugar no puede estar vacía.");
                 }
 
-                Cochera cochera = cocheraRepo.buscarPorClave(codigoCochera);
+                Cochera cochera = cocheraRepo.buscarPorClave(codigoCocheraAutorizada);
                 if (cochera == null) {
                     throw new IllegalArgumentException("La cochera seleccionada no es válida.");
                 }
@@ -411,18 +410,18 @@ public class PanelEncargadoServlet extends HttpServlet {
                 datosActualizados.setDescripcion(descripcion.trim());
                 datosActualizados.setCochera(cochera);
 
-                lugarService.actualizarLugar(codigoLugar, datosActualizados);
+                lugarService.actualizarLugarEnCochera(codigoLugar, datosActualizados, codigoCocheraAutorizada);
                 request.getSession().setAttribute("exito", "El Box #" + codigoLugar + " fue actualizado/reactivado correctamente.");
                 
             } else if ("bajaLugar".equals(accion)) {
                 int codigoLugar = Integer.parseInt(request.getParameter("codigoLugar"));
-                lugarService.darDeBajaLugar(codigoLugar);
+                lugarService.darDeBajaLugarEnCochera(codigoLugar, codigoCocheraAutorizada);
                 request.getSession().setAttribute("exito", "El lugar #" + codigoLugar + " fue marcado como Inactivo.");
             }
             
             response.sendRedirect(request.getContextPath() + "/panel-encargado" + sufijoRedirect);
             
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException | SecurityException e) {
             request.getSession().setAttribute("error", e.getMessage());
             response.sendRedirect(request.getContextPath() + "/panel-encargado" + sufijoRedirect);
         } catch (Exception e) {
