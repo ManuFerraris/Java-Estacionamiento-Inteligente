@@ -2,7 +2,9 @@ package estacionamiento.servlet;
 
 import java.io.IOException;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import estacionamiento.domain.Cochera;
 import estacionamiento.domain.Pago;
@@ -10,6 +12,7 @@ import estacionamiento.domain.Reserva;
 import estacionamiento.domain.TipoEstadia;
 import estacionamiento.domain.Usuario;
 import estacionamiento.domain.Vehiculo;
+import estacionamiento.domain.claves.ReservaId;
 import estacionamiento.dto.PoliticaReservaPlanDTO;
 import estacionamiento.dto.ResultadoCancelacionDTO;
 import estacionamiento.repository.mysql.CocheraRepositoryMySQL;
@@ -31,6 +34,7 @@ import estacionamiento.service.PagoService;
 import estacionamiento.service.ReservaService;
 import estacionamiento.service.SuscripcionService;
 import estacionamiento.util.AppLogger;
+import estacionamiento.util.QrSignatureUtil;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -132,9 +136,18 @@ public class MisReservasServlet extends HttpServlet {
             List<Reserva> misReservas = reservaService.obtenerReservasPorUsuario(cliente.getNumero());
             request.setAttribute("misReservas", misReservas);
 
+            // Firmamos los Pases QR server-side con HMAC-SHA256 (SEC-08)
+            Map<ReservaId, String> qrsFirmadosPorReserva = new HashMap<>();
+            if (misReservas != null) {
+                for (Reserva r : misReservas) {
+                    if (r.getId() != null) {
+                        qrsFirmadosPorReserva.put(r.getId(), QrSignatureUtil.firmarQrReserva(r.getId()));
+                    }
+                }
+            }
+            request.setAttribute("qrsFirmadosPorReserva", qrsFirmadosPorReserva);
+
             List<Vehiculo> misVehiculos = vehiculoRepo.buscarPorUsuario(cliente.getNumero());
-            
-            System.out.println("Vehículos reales del usuario " + cliente.getNombre() + ": " + misVehiculos.size());
             request.setAttribute("misVehiculos", misVehiculos);
 
             PoliticaReservaPlanDTO politicaReserva = reservaService.obtenerPoliticaReservaParaUsuario(cliente.getNumero());
@@ -160,16 +173,16 @@ public class MisReservasServlet extends HttpServlet {
         try {
         	String accion = request.getParameter("accion");
 
-            // Flujo de pago pendiente
+            // Flujo de pago pendiente (SEC-17: concepto construido exclusivamente server-side)
             if ("pagarPendiente".equals(accion)) {
                 Integer idPago = Integer.parseInt(request.getParameter("idPago"));
-                String concepto = request.getParameter("concepto");
 
                 Pago pagoPendiente = pagoService.obtenerPagoPendienteDeUsuario(idPago, cliente.getNumero());
+                String conceptoServer = "Pago Reserva #" + pagoPendiente.getNumero();
 
                 MercadoPagoService mpService = new MercadoPagoService();
                 String urlCheckout = mpService.crearPreferencia(
-                        concepto,
+                        conceptoServer,
                         pagoPendiente.getMonto(),
                         pagoPendiente.getNumero(),
                         cliente.getMail()
@@ -226,10 +239,7 @@ public class MisReservasServlet extends HttpServlet {
             response.sendRedirect(request.getContextPath() + "/mis-reservas-user");
             return;
         } catch (com.mercadopago.exceptions.MPApiException mpEx) {
-            System.err.println("=== ERROR DE MERCADO PAGO ===");
-            System.err.println("Status Code: " + mpEx.getApiResponse().getStatusCode());
-            System.err.println("Response: " + mpEx.getApiResponse().getContent());
-            System.err.println("=============================");
+            AppLogger.error("Error de API de Mercado Pago (HTTP " + mpEx.getApiResponse().getStatusCode() + ") al generar preferencia para usuario " + cliente.getNumero(), mpEx);
             
             request.getSession().setAttribute("error", "Error en la pasarela de pagos. Contacte al administrador.");
             response.sendRedirect(request.getContextPath() + "/mis-reservas-user");

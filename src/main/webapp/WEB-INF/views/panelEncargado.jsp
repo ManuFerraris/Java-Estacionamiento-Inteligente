@@ -10,6 +10,7 @@
 <%@ page import="estacionamiento.domain.Suscripcion" %>
 <%@ page import="estacionamiento.domain.TipoPlan" %>
 <%@ page import="estacionamiento.domain.claves.ReservaId" %>
+<%@ page import="estacionamiento.util.QrSignatureUtil" %>
 <%@ page import="estacionamiento.dto.CupoCocheraDTO" %>
 <!DOCTYPE html>
 <html lang="es">
@@ -581,10 +582,7 @@
                                             if (r.getEstado() == EstadoReserva.EN_CURSO) badgeEst = "bg-danger text-white";
                                             else if (r.getEstado() == EstadoReserva.SALIDA_PARCIAL) badgeEst = "bg-primary text-white";
 
-                                            String cadenaQR = r.getId().getPatenteVehiculo() + "|" + 
-                                                              r.getId().getNumeroUsuario() + "|" + 
-                                                              r.getId().getNumeroTipoEstadia() + "|" + 
-                                                              r.getId().getFechaDesde();
+                                            String cadenaQR = QrSignatureUtil.firmarQrReserva(r.getId());
                                     %>
                                         <tr>
                                             <td class="ps-3">

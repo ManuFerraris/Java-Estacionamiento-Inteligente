@@ -118,13 +118,13 @@
 
                 <!-- Input del Lector QR -->
                 <input type="text" id="lectorQR" class="form-control form-control-lg text-center mx-auto shadow-sm font-monospace"
-                       placeholder="[ Escaneá QR o ingresá patente mensualista... ]" autofocus autocomplete="off" style="max-width: 480px;">
+                       placeholder="[ Escaneá tu Pase QR firmado (Reserva o Mensualista)... ]" autofocus autocomplete="off" style="max-width: 520px;">
 
                 <!-- Área dinámica de resultado / QR de pago -->
                 <div id="resultadoEscaneo" class="mt-4 pt-2" style="min-height: 150px;">
                     <div class="text-muted opacity-50 py-3">
                         <i class="bi bi-shield-lock" style="font-size: 3rem;"></i>
-                        <p class="mt-2 small mb-0">Terminal en espera. Acercá tu código QR (Reserva o Mensualista) o ingresá tu patente.</p>
+                        <p class="mt-2 small mb-0">Terminal automática en espera. Acercá tu Pase QR oficial firmado (Reserva o Mensualista).</p>
                     </div>
                 </div>
             </div>
@@ -189,26 +189,29 @@
             if (!valor) return;
 
             const operacionSeleccionada = switchModo.checked ? 'SALIDA' : 'INGRESO';
+            const partes = valor.split('|');
 
-            // 1. Mensualista por QR estructurado (SUSC|ID_USUARIO|CODIGO_PLAN|PATENTE) o patente directa (sin '|')
-            if (valor.toUpperCase().startsWith('SUSC|') || !valor.includes('|')) {
-                procesarBarreraMensualista(operacionSeleccionada, valor);
-            } else {
-                const datosQR = valor.split('|');
-                if (datosQR.length >= 4) {
-                    procesarBarrera(
-                        operacionSeleccionada,
-                        datosQR[0].trim(),
-                        datosQR[1].trim(),
-                        datosQR[2].trim(),
-                        datosQR[3].trim()
-                    );
+            // El tótem nocturno exige Pase QR firmado de 5 segmentos (Mensualista SUSC|... o Reserva)
+            if (valor.toUpperCase().startsWith('SUSC|')) {
+                if (partes.length === 5) {
+                    procesarBarreraMensualista(operacionSeleccionada, valor);
                 } else {
-                    resultadoDiv.innerHTML =
-                        '<div class="alert alert-warning py-3 rounded-4">' +
-                            '<i class="bi bi-exclamation-triangle-fill me-2"></i>QR inválido o incompleto.' +
-                        '</div>';
+                    mostrarErrorSimple(
+                        'alert-warning text-dark',
+                        'bi-exclamation-triangle-fill text-warning',
+                        'Pase QR Inválido',
+                        'El Pase QR mensualista no posee firma digital verificable.'
+                    );
                 }
+            } else if (partes.length === 5) {
+                procesarBarrera(operacionSeleccionada, valor, partes[0].trim());
+            } else {
+                mostrarErrorSimple(
+                    'alert-warning text-dark',
+                    'bi-shield-exclamation text-warning',
+                    'Pase QR Requerido',
+                    'En la terminal automática nocturna debés escanear tu Pase QR firmado. El ingreso manual por patente solo se realiza en cabina con encargado.'
+                );
             }
 
             e.target.value = '';
@@ -231,7 +234,7 @@
             document.getElementById('resErrorConexion').textContent = 'Error de conexión con la central: ' + detalle;
         }
 
-        function procesarBarreraMensualista(operacion, codigoQRoPatente) {
+        function procesarBarreraMensualista(operacion, codigoQR) {
             limpiarTimers();
 
             resultadoDiv.innerHTML =
@@ -249,7 +252,7 @@
                 body: new URLSearchParams({
                     'tipoAcceso': 'MENSUALISTA',
                     'operacion': operacion,
-                    'codigoQRoPatente': codigoQRoPatente
+                    'codigoQR': codigoQR
                 })
             })
             .then(function (response) {
@@ -278,7 +281,7 @@
             });
         }
 
-        function procesarBarrera(operacion, patente, usuario, tipoEstadia, fechaDesde) {
+        function procesarBarrera(operacion, codigoQR, patente) {
             limpiarTimers();
 
             resultadoDiv.innerHTML =
@@ -299,10 +302,7 @@
                 },
                 body: new URLSearchParams({
                     'operacion': operacion,
-                    'patente': patente,
-                    'numeroUsuario': usuario,
-                    'numeroTipoEstadia': tipoEstadia,
-                    'fechaDesde': fechaDesde,
+                    'codigoQR': codigoQR,
                     'esDefinitiva': esDefinitiva
                 })
             })
@@ -314,7 +314,7 @@
                 if (res.status === 200) {
                     mostrarAccesoConcedido(res.data.mensaje);
                 } else if (res.status === 402) {
-                    mostrarCobroMercadoPago(res.data, patente, usuario, tipoEstadia, fechaDesde);
+                    mostrarCobroMercadoPago(res.data, codigoQR, patente);
                 } else {
                     lectorQR.disabled = false;
                     switchModo.disabled = false;
@@ -360,7 +360,7 @@
             timeoutResetTotem = setTimeout(resetearTotem, 5000);
         }
 
-        function mostrarCobroMercadoPago(data, patente, usuario, tipoEstadia, fechaDesde) {
+        function mostrarCobroMercadoPago(data, codigoQR, patente) {
             // Bloqueamos nuevos escaneos mientras el vehículo actual está pagando
             lectorQR.disabled = true;
             switchModo.disabled = true;
@@ -412,10 +412,10 @@
                 level: 'M'
             });
 
-            iniciarPollingPagoTotem(data.idPago, patente, usuario, tipoEstadia, fechaDesde);
+            iniciarPollingPagoTotem(data.idPago, codigoQR, patente);
         }
 
-        function iniciarPollingPagoTotem(idPago, patente, usuario, tipoEstadia, fechaDesde) {
+        function iniciarPollingPagoTotem(idPago, codigoQR, patente) {
             limpiarTimers();
 
             intervaloPollingMP = setInterval(function () {
@@ -430,7 +430,7 @@
                                 estadoEl.innerHTML = '<i class="bi bi-check-circle-fill me-2"></i>¡Pago acreditado! Levantando barrera...';
                             }
                             setTimeout(function () {
-                                procesarBarrera('LIBERAR_POR_MP', patente, usuario, tipoEstadia, fechaDesde);
+                                procesarBarrera('LIBERAR_POR_MP', codigoQR, patente);
                             }, 800);
                         }
                     })

@@ -50,7 +50,7 @@ public class UsuarioServlet extends HttpServlet {
 			request.getRequestDispatcher("/WEB-INF/views/usuarios.jsp").forward(request, response);
 		} catch (Exception e) {
 			AppLogger.error("Error al cargar la lista de usuarios y asignaciones", e);
-			request.getSession().setAttribute("error", "Error al cargar los datos: " + e.getMessage());
+			request.getSession().setAttribute("error", "Ocurrió un error al cargar los datos de usuarios.");
 			request.getRequestDispatcher("/WEB-INF/views/usuarios.jsp").forward(request, response);
 		}
 	}
@@ -165,7 +165,7 @@ public class UsuarioServlet extends HttpServlet {
 			response.sendRedirect(request.getContextPath() + "/usuarios");
 		} catch (Exception e) {
 			AppLogger.error("Error inesperado en la gestión de usuarios (acción: " + request.getParameter("accion") + ")", e);
-			request.getSession().setAttribute("error", "Error inesperado: " + e.getMessage());
+			request.getSession().setAttribute("error", "Ocurrió un error inesperado al procesar la operación de usuarios.");
 			response.sendRedirect(request.getContextPath() + "/usuarios");
 		}
 	}

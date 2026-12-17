@@ -7,6 +7,7 @@ import estacionamiento.domain.EstadoPago;
 import estacionamiento.domain.PagoSuscripcion;
 import estacionamiento.domain.claves.SuscripcionId;
 import estacionamiento.repository.PagoSuscripcionRepository;
+import estacionamiento.util.AppLogger;
 import estacionamiento.util.JPAUtil;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
@@ -26,25 +27,11 @@ public class PagoSuscripcionRepositoryMySQL implements PagoSuscripcionRepository
         EntityTransaction tx = em.getTransaction();
         try {
             tx.begin();
-            System.out.println("\n--- DEBUG REPOSITORIO: ANTES DEL MERGE ---");
-            System.out.println("Suscripción Tipo de plan (Codigo): " + pago.getSuscripcion().getTipoPlan().getCodigo());
-            System.out.println("Suscripción Usuario (Numero): " + pago.getSuscripcion().getUsuario().getNumero());
-            System.out.println("Monto: " + pago.getMonto());
-            System.out.println("Estado: " + pago.getEstado());
-            System.out.println("Tipo Pago: " + pago.getTipoPago());
-            
             em.persist(pago);
             tx.commit();
-            
-            System.out.println("--- DEBUG REPOSITORIO: COMMIT EXITOSO ---\n");
-            System.out.println("Datos del pago de suscripion guardado: " + pago.toString());
+            AppLogger.info("PagoSuscripcion persistido en MySQL. ID: " + pago.getId());
         } catch (Exception e) {
-        	System.err.println("\n--- DEBUG REPOSITORIO: EXPLOTÓ LA TRANSACCIÓN ---");
-        	System.out.println("Ocurrio un error al guardar el pago de la suscripcion.");
-            System.err.println("Mensaje de Exception: " + e.getMessage());
-            if (e.getCause() != null) {
-                System.err.println("Causa Raíz: " + e.getCause().getMessage());
-            }
+            AppLogger.error("Error al persistir PagoSuscripcion en MySQL", e);
             if (tx != null && tx.isActive()) tx.rollback();
             throw e;
         } finally {
@@ -57,13 +44,12 @@ public class PagoSuscripcionRepositoryMySQL implements PagoSuscripcionRepository
         EntityManager em = emf.createEntityManager();
         EntityTransaction tx = em.getTransaction();
         try {
-        	System.out.println("Pago de suscripcion por actualizar...");
             tx.begin();
             em.merge(pago);
             tx.commit();
-            System.out.println("Datos del pago actualizado: " + pago.toString());
+            AppLogger.info("PagoSuscripcion #" + pago.getId() + " actualizado en MySQL.");
         } catch (Exception e) {
-        	System.out.println("Ocurrio un error al actualizar el pago de la suscripcion");
+            AppLogger.error("Error al actualizar PagoSuscripcion en MySQL", e);
             if (tx != null && tx.isActive()) tx.rollback();
             throw e;
         } finally {

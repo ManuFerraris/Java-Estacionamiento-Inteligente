@@ -95,7 +95,7 @@ public class SuscripcionOficinaServlet extends HttpServlet {
             request.getRequestDispatcher("/WEB-INF/views/suscripcionesOficina.jsp").forward(request, response);
         } catch (Exception e) {
         	AppLogger.error("Error al cargar la pantalla de gestión de suscripciones de oficina", e);
-            request.setAttribute("error", "Error al cargar la pantalla: " + e.getMessage());
+            request.setAttribute("error", "Ocurrió un error al cargar la pantalla de suscripciones.");
             request.getRequestDispatcher("/WEB-INF/views/suscripcionesOficina.jsp").forward(request, response);
         }
     }
@@ -153,7 +153,7 @@ public class SuscripcionOficinaServlet extends HttpServlet {
             doGet(request, response);
         } catch (Exception e) {
         	AppLogger.error("Error inesperado en la gestión administrativa de suscripciones (acción: " + request.getParameter("accion") + ")", e);
-            request.setAttribute("error", "Error inesperado: " + e.getMessage());
+            request.setAttribute("error", "Ocurrió un error inesperado al procesar la suscripción.");
             doGet(request, response);
         }
     }

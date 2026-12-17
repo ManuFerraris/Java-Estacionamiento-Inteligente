@@ -33,6 +33,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import estacionamiento.domain.Cochera;
 import estacionamiento.domain.CocheraTipoEstadia;
+import estacionamiento.util.QrSignatureUtil;
 import estacionamiento.domain.EstadoPago;
 import estacionamiento.domain.EstadoSuscripcion;
 import estacionamiento.domain.Lugar;
@@ -455,11 +456,12 @@ class MensualistaCupoServiceTest {
         when(pagoRepository.buscarPorSuscripcionYEstado(activa.getId(), EstadoPago.VENCIDO)).thenReturn(Collections.emptyList());
         when(pagoRepository.buscarPorSuscripcionYEstado(activa.getId(), EstadoPago.PENDIENTE)).thenReturn(Collections.emptyList());
 
+        String qrFirmado = QrSignatureUtil.firmarQrMensualista(10, 4, "AB123CD");
         AccesoMensualistaDTO ingreso = suscripcionService.validarAccesoBarreraMensualista(
-            "SUSC|10|4|AB123CD", "INGRESO", 1
+            qrFirmado, "INGRESO", 1
         );
         AccesoMensualistaDTO salida = suscripcionService.validarAccesoBarreraMensualista(
-            "SUSC|10|4|AB123CD", "SALIDA", 1
+            qrFirmado, "SALIDA", 1
         );
 
         assertTrue(ingreso.isAutorizado());
@@ -505,7 +507,7 @@ class MensualistaCupoServiceTest {
             .thenReturn(List.of(pagoPendienteReciente));
 
         AccesoMensualistaDTO acceso = suscripcionService.validarAccesoBarreraMensualista(
-            "SUSC|10|4|CD456EF", "INGRESO", 1
+            QrSignatureUtil.firmarQrMensualista(10, 4, "CD456EF"), "INGRESO", 1
         );
 
         assertTrue(acceso.isAutorizado());
@@ -582,7 +584,9 @@ class MensualistaCupoServiceTest {
 
         IllegalArgumentException ex = assertThrows(
             IllegalArgumentException.class,
-            () -> suscripcionService.validarAccesoBarreraMensualista("SUSC|16|4|MM111AA", "INGRESO", 1)
+            () -> suscripcionService.validarAccesoBarreraMensualista(
+                QrSignatureUtil.firmarQrMensualista(16, 4, "MM111AA"), "INGRESO", 1
+            )
         );
         assertTrue(ex.getMessage().toLowerCase().contains("período de gracia"));
     }

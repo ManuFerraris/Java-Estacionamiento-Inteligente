@@ -87,12 +87,12 @@
                             <div class="row">
                                 <div class="col-md-6 mb-3">
                                     <label for="contrasenia" class="form-label text-muted fw-bold">Contraseña</label>
-                                    <input type="password" class="form-control" id="contrasenia" name="contrasenia" required>
-                                    <div class="form-text" id="helpContrasenia" style="display:none; font-size: 0.75rem;">Dejar en blanco para no cambiar.</div>
+                                    <input type="password" class="form-control" id="contrasenia" name="contrasenia" minlength="8" required>
+                                    <div class="form-text" id="helpContrasenia" style="display:none; font-size: 0.75rem;">Mínimo 8 caracteres. Dejar en blanco para no cambiar.</div>
                                 </div>
                                 <div class="col-md-6 mb-3">
                                     <label for="confirmarContrasenia" class="form-label text-muted fw-bold">Confirmar contraseña</label>
-                                    <input type="password" class="form-control" id="confirmarContrasenia" name="confirmarContrasenia" required>
+                                    <input type="password" class="form-control" id="confirmarContrasenia" name="confirmarContrasenia" minlength="8" required>
                                 </div>
                             </div>
 

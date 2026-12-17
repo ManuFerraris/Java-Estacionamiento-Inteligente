@@ -9,6 +9,7 @@ import estacionamiento.domain.Vehiculo;
 
 import estacionamiento.repository.mysql.TipoVehiculoRepositoryMySQL;
 import estacionamiento.repository.mysql.VehiculoRepositoryMySQL;
+import estacionamiento.service.VehiculoService;
 import estacionamiento.util.AppLogger;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -21,13 +22,14 @@ public class MisVehiculosServlet extends HttpServlet {
     
     private static final long serialVersionUID = 1L;
     
-    private VehiculoRepositoryMySQL vehiculoRepo;
-    private TipoVehiculoRepositoryMySQL tipoVehiculoRepo;
+    private VehiculoService vehiculoService;
 
     @Override
     public void init() throws ServletException {
-        this.vehiculoRepo = new VehiculoRepositoryMySQL();
-        this.tipoVehiculoRepo = new TipoVehiculoRepositoryMySQL(); 
+        this.vehiculoService = new VehiculoService(
+            new VehiculoRepositoryMySQL(),
+            new TipoVehiculoRepositoryMySQL()
+        );
     }
 
     @Override
@@ -35,10 +37,10 @@ public class MisVehiculosServlet extends HttpServlet {
         Usuario cliente = (Usuario) request.getSession().getAttribute("usuarioLogueado");
 
         try {
-            List<TipoVehiculo> tiposVehiculo = tipoVehiculoRepo.obtenerTodos();
+            List<TipoVehiculo> tiposVehiculo = vehiculoService.obtenerTiposVehiculoDisponibles();
             request.setAttribute("tiposVehiculo", tiposVehiculo);
 
-            List<Vehiculo> misVehiculos = vehiculoRepo.buscarPorUsuario(cliente.getNumero());
+            List<Vehiculo> misVehiculos = vehiculoService.obtenerVehiculosPorUsuario(cliente.getNumero());
             request.setAttribute("misVehiculos", misVehiculos);
 
             request.getRequestDispatcher("/WEB-INF/views/misVehiculos.jsp").forward(request, response);
@@ -57,35 +59,17 @@ public class MisVehiculosServlet extends HttpServlet {
         
         try {
             if ("agregar".equals(accion)) {
-                String patente = request.getParameter("patente").toUpperCase().trim();
+                String patente = request.getParameter("patente");
                 String descripcion = request.getParameter("descripcion");
                 Integer idTipoVehiculo = Integer.parseInt(request.getParameter("idTipoVehiculo"));
 
-                if (vehiculoRepo.buscarPorPatente(patente) != null) {
-                    throw new IllegalArgumentException("La patente " + patente + " ya se encuentra registrada en el sistema.");
-                }
-
-                TipoVehiculo tipoSeleccionado = tipoVehiculoRepo.buscarPorClave(idTipoVehiculo);
-                if (tipoSeleccionado == null) {
-                    throw new IllegalArgumentException("El tipo de vehículo seleccionado no es válido.");
-                }
-
-                Vehiculo nuevoVehiculo = new Vehiculo(patente, descripcion, tipoSeleccionado);
-                nuevoVehiculo.setUsuario(cliente); // Relacion con el usuario
-
-                vehiculoRepo.guardar(nuevoVehiculo);
+                vehiculoService.registrarVehiculoCliente(cliente, patente, descripcion, idTipoVehiculo);
                 request.getSession().setAttribute("exito", "Vehículo registrado correctamente.");
 
             } else if ("eliminar".equals(accion)) {
                 String patente = request.getParameter("patente");
-                
-                Vehiculo v = vehiculoRepo.buscarPorPatente(patente);
-                if (v != null && v.getUsuario().getNumero().equals(cliente.getNumero())) {
-                    vehiculoRepo.eliminar(patente);
-                    request.getSession().setAttribute("exito", "Vehículo eliminado de tu flota.");
-                } else {
-                    throw new IllegalArgumentException("No tienes permisos para eliminar este vehículo.");
-                }
+                vehiculoService.eliminarVehiculoCliente(cliente, patente);
+                request.getSession().setAttribute("exito", "Vehículo eliminado de tu flota.");
             }
 
         } catch (IllegalArgumentException e) {

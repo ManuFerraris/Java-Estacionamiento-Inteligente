@@ -39,7 +39,7 @@ public class PagoSuscripcionOficinaServlet extends HttpServlet {
             request.getRequestDispatcher("/WEB-INF/views/pagosSuscripcionesOficina.jsp").forward(request, response);
         } catch (Exception e) {
         	AppLogger.error("Error al cargar la lista de comprobantes de pago de suscripciones", e);
-            request.setAttribute("error", "Error al cargar los comprobantes: " + e.getMessage());
+            request.setAttribute("error", "Ocurrió un error al cargar los comprobantes de suscripción.");
             request.getRequestDispatcher("/WEB-INF/views/pagosSuscripcionesOficina.jsp").forward(request, response);
         }
     }
@@ -71,7 +71,7 @@ public class PagoSuscripcionOficinaServlet extends HttpServlet {
             doGet(request, response);
         } catch (Exception e) {
         	AppLogger.error("Error inesperado en la gestión de pagos de suscripciones (acción: " + request.getParameter("accion") + ")", e);
-            request.setAttribute("error", "Error inesperado: " + e.getMessage());
+            request.setAttribute("error", "Ocurrió un error inesperado al procesar el comprobante.");
             doGet(request, response);
         }
     }
