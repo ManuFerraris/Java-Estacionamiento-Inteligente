@@ -46,7 +46,11 @@ public class LoginServlet extends HttpServlet {
         try {
             Usuario usuarioAutenticado = usuarioService.autenticar(nombreUsuario, contrasenia);
             
-            // Creamos la sesión y guardamos el objeto EXACTAMENTE con la clave que busca el Filtro
+            // Rotación de sesión al autenticar (anti-Session Fixation SEC-09)
+            HttpSession sesionPrevia = request.getSession(false);
+            if (sesionPrevia != null) {
+                sesionPrevia.invalidate();
+            }
             HttpSession session = request.getSession(true);
             session.setAttribute("usuarioLogueado", usuarioAutenticado);
             

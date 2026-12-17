@@ -49,17 +49,22 @@ public class SeguridadFilter implements Filter {
 	            || path.equals("/recuperar-clave")
 	            || path.equals("/restablecer-clave")
 	            || path.equals("/")
+	            || path.isEmpty()
 	            || path.equals("/logout")) {
 	        chain.doFilter(request, response);
 	        return;
 	    }
+
+	    boolean esRetornoPagoMP = path.equals("/api/pago-exito")
+	            || path.equals("/api/pago-pendiente")
+	            || path.equals("/api/pago-fallo");
 
 	    // Validación de sesión para rutas privadas
 	    HttpSession session = req.getSession(false);
 	    Usuario usuarioLogueado = (session != null) ? (Usuario) session.getAttribute("usuarioLogueado") : null;
 
 	    if (usuarioLogueado == null) {
-	        if (path.startsWith("/api/")) {
+	        if (path.startsWith("/api/") && !esRetornoPagoMP) {
 	            res.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
 	            res.setContentType("application/json");
 	            res.setCharacterEncoding("UTF-8");
@@ -70,22 +75,44 @@ public class SeguridadFilter implements Filter {
 	        return;
 	    }
 
-	    // Control de permisos por rol
+	    // Control de permisos por rol (política fail-closed: toda ruta no listada es denegada)
 	    RolesUsuario rolUsuario = usuarioLogueado.getRol();
 
-	    boolean esRutaOficina = path.endsWith("-oficina")
+	    if (esRetornoPagoMP) {
+	        if (rolUsuario == RolesUsuario.CLIENTE) {
+	            chain.doFilter(request, response);
+	        } else {
+	            res.sendError(HttpServletResponse.SC_FORBIDDEN, "Retorno de pago exclusivo para clientes.");
+	        }
+	        return;
+	    }
+
+	    boolean esRutaSoloAdmin = path.equals("/padron-morosidad-oficina")
+	            || path.equals("/reporte-demanda-oficina")
+	            || path.equals("/reporte-financiero-oficina");
+
+	    if (esRutaSoloAdmin) {
+	        if (rolUsuario == RolesUsuario.ADMIN) {
+	            chain.doFilter(request, response);
+	        } else {
+	            res.sendError(HttpServletResponse.SC_FORBIDDEN, "Acceso exclusivo para administradores.");
+	        }
+	        return;
+	    }
+
+	    boolean esRutaOficina = path.equals("/dashboard-oficina")
+	            || path.equals("/beneficios-oficina")
+	            || path.equals("/cocheras-oficina")
+	            || path.equals("/pagos-suscripciones-oficina")
+	            || path.equals("/preciosHistoricos-oficina")
+	            || path.equals("/preciosHistoricosTV-oficina")
+	            || path.equals("/reportes-oficina")
+	            || path.equals("/suscripciones-oficina")
+	            || path.equals("/tipoPlanes-oficina")
+	            || path.equals("/tiposVehiculo-oficina")
 	            || path.equals("/usuarios")
-	            || path.equals("/suscripciones")
-	            || path.equals("/tipos-plan")
 	            || path.equals("/tipoEstadia")
 	            || path.equals("/LugarServlet");
-
-	    boolean esRutaEncargado = path.endsWith("-encargado")
-	            || path.equals("/cupos-cochera-encargado")
-	            || path.equals("/terminal-barrera")
-	            || path.equals("/api/control-barrera");
-
-	    boolean esRutaCliente = path.endsWith("-user");
 
 	    if (esRutaOficina) {
 	        if (rolUsuario == RolesUsuario.ADMIN || rolUsuario == RolesUsuario.TRABAJADOR) {
@@ -96,6 +123,11 @@ public class SeguridadFilter implements Filter {
 	        return;
 	    }
 
+	    boolean esRutaEncargado = path.equals("/panel-encargado")
+	            || path.equals("/cupos-cochera-encargado")
+	            || path.equals("/terminal-barrera")
+	            || path.equals("/api/control-barrera");
+
 	    if (esRutaEncargado) {
 	        if (rolUsuario == RolesUsuario.ENCARGADO || rolUsuario == RolesUsuario.ADMIN) {
 	            chain.doFilter(request, response);
@@ -104,6 +136,12 @@ public class SeguridadFilter implements Filter {
 	        }
 	        return;
 	    }
+
+	    boolean esRutaCliente = path.equals("/inicio-user")
+	            || path.equals("/mis-reservas-user")
+	            || path.equals("/mis-suscripciones-user")
+	            || path.equals("/mis-vehiculos-user")
+	            || path.equals("/perfil-user");
 
 	    if (esRutaCliente) {
 	        if (rolUsuario == RolesUsuario.CLIENTE) {
@@ -114,7 +152,15 @@ public class SeguridadFilter implements Filter {
 	        return;
 	    }
 
-	    chain.doFilter(request, response);
+	    // Fail-closed: cualquier ruta no registrada explícitamente queda denegada
+	    if (path.startsWith("/api/")) {
+	        res.setStatus(HttpServletResponse.SC_FORBIDDEN);
+	        res.setContentType("application/json");
+	        res.setCharacterEncoding("UTF-8");
+	        res.getWriter().write("{\"error\": \"Acceso denegado.\"}");
+	    } else {
+	        res.sendError(HttpServletResponse.SC_FORBIDDEN, "Acceso denegado.");
+	    }
 	}
 
 }

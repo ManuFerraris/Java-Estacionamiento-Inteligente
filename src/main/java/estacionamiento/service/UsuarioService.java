@@ -121,11 +121,29 @@ public class UsuarioService {
 	    usuario.setFechaBaja(LocalDate.now());
 	    usuarioRepository.actualizar(numero, usuario);
 	}
+
+	public void darDeBaja(Integer numero, Usuario usuarioActor) throws Exception {
+	    Usuario usuarioObjetivo = buscarPorNumero(numero);
+	    validarPermisoGestionUsuario(usuarioActor, usuarioObjetivo, usuarioObjetivo.getRol());
+	    if (usuarioActor != null && usuarioActor.getNumero() != null
+	            && usuarioActor.getNumero().equals(usuarioObjetivo.getNumero())) {
+	        throw new IllegalArgumentException("No podés dar de baja tu propia cuenta administrativa.");
+	    }
+	    usuarioObjetivo.setFechaBaja(LocalDate.now());
+	    usuarioRepository.actualizar(numero, usuarioObjetivo);
+	}
 	
 	public void darDeAltaPostBaja(Integer numero) throws Exception {
 	    Usuario usuario = buscarPorNumero(numero);
 	    usuario.setFechaBaja(null);
 	    usuarioRepository.actualizar(numero, usuario);
+	}
+
+	public void darDeAltaPostBaja(Integer numero, Usuario usuarioActor) throws Exception {
+	    Usuario usuarioObjetivo = buscarPorNumero(numero);
+	    validarPermisoGestionUsuario(usuarioActor, usuarioObjetivo, usuarioObjetivo.getRol());
+	    usuarioObjetivo.setFechaBaja(null);
+	    usuarioRepository.actualizar(numero, usuarioObjetivo);
 	}
 	
 	public void actualizar(Integer numero, Usuario usuarioAActualizar) {
@@ -309,18 +327,15 @@ public class UsuarioService {
 	    usuarioRepository.actualizar(usuario.getNumero(), usuario);
 	}
 	
-	private void validarPermisoAsignacionRol(Usuario actor, RolesUsuario rolObjetivo, RolesUsuario rolAnterior) {
-	    if (rolObjetivo == null) {
-	        return;
-	    }
+	private void validarPermisoGestionUsuario(Usuario actor, Usuario objetivo, RolesUsuario rolDestino) {
+	    boolean objetivoEsAdmin = (objetivo != null && objetivo.getRol() == RolesUsuario.ADMIN);
+	    boolean destinoEsAdmin = (rolDestino == RolesUsuario.ADMIN);
 
-	    // Si se intenta asignar ADMIN (en alta, o en edición cambiando a ADMIN)
-	    boolean intentaAsignarAdmin = (rolObjetivo == RolesUsuario.ADMIN)
-	            && (rolAnterior != RolesUsuario.ADMIN);
-
-	    if (intentaAsignarAdmin) {
+	    if (objetivoEsAdmin || destinoEsAdmin) {
 	        if (actor == null || actor.getRol() != RolesUsuario.ADMIN) {
-	            throw new SecurityException("Solo un usuario con rol ADMIN puede asignar el rol de administrador.");
+	            throw new SecurityException(
+	                "Solo un usuario con rol ADMIN puede crear, modificar, cambiar contraseña, degradar o dar de baja cuentas de administrador."
+	            );
 	        }
 	    }
 	}
@@ -328,7 +343,7 @@ public class UsuarioService {
 	// Sobrecarga recomendada desde el Servlet (pasa el usuario logueado)
 	public void registrarUsuario(Usuario nuevoUsuario, Usuario usuarioActor) {
 	    if (nuevoUsuario != null) {
-	        validarPermisoAsignacionRol(usuarioActor, nuevoUsuario.getRol(), null);
+	        validarPermisoGestionUsuario(usuarioActor, null, nuevoUsuario.getRol());
 	    }
 	    registrarUsuario(nuevoUsuario);
 	}
@@ -343,7 +358,7 @@ public class UsuarioService {
 	            ? usuarioAActualizar.getRol()
 	            : usuarioExistente.getRol();
 
-	    validarPermisoAsignacionRol(usuarioActor, rolEfectivo, usuarioExistente.getRol());
+	    validarPermisoGestionUsuario(usuarioActor, usuarioExistente, rolEfectivo);
 	    actualizar(numero, usuarioAActualizar);
 	}
 }

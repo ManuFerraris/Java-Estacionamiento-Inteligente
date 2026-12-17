@@ -1,6 +1,8 @@
 package estacionamiento.servlet;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.util.Properties;
 
 import estacionamiento.repository.mysql.UsuarioRepositoryMySQL;
 import estacionamiento.service.UsuarioService;
@@ -17,9 +19,36 @@ public class RecuperarClaveServlet extends HttpServlet {
     private static final long serialVersionUID = 1L;
     private UsuarioService usuarioService;
 
+    private String appBaseUrl;
+
     @Override
     public void init() throws ServletException {
         this.usuarioService = new UsuarioService(new UsuarioRepositoryMySQL());
+        this.appBaseUrl = cargarUrlBaseConfigurada();
+    }
+
+    private String cargarUrlBaseConfigurada() {
+        String envVal = System.getenv("APP_BASE_URL");
+        if (envVal != null && !envVal.trim().isEmpty()) {
+            return limpiarBarraFinal(envVal.trim());
+        }
+        try (InputStream input = getClass().getClassLoader().getResourceAsStream("config.properties")) {
+            if (input != null) {
+                Properties props = new Properties();
+                props.load(input);
+                String propVal = props.getProperty("app.base.url");
+                if (propVal != null && !propVal.trim().isEmpty()) {
+                    return limpiarBarraFinal(propVal.trim());
+                }
+            }
+        } catch (Exception e) {
+            AppLogger.error("Error leyendo app.base.url en config.properties para RecuperarClaveServlet", e);
+        }
+        return "http://localhost:8080/backend-estacionamiento";
+    }
+
+    private String limpiarBarraFinal(String url) {
+        return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
     }
 
     @Override
@@ -32,7 +61,7 @@ public class RecuperarClaveServlet extends HttpServlet {
         String mail = request.getParameter("mail");
 
         try {
-            String urlBase = construirUrlBase(request);
+            String urlBase = construirUrlBase();
             usuarioService.solicitarRecuperacionContrasenia(mail, urlBase);
 
             request.getSession().setAttribute("exito",
@@ -50,19 +79,11 @@ public class RecuperarClaveServlet extends HttpServlet {
         }
     }
 
-    private String construirUrlBase(HttpServletRequest request) {
-        String forwardedProto = request.getHeader("X-Forwarded-Proto");
-        String scheme = (forwardedProto != null && !forwardedProto.isEmpty())
-                ? forwardedProto.split(",")[0].trim()
-                : request.getScheme();
-        String host = request.getServerName();
-        int port = request.getServerPort();
-
-        boolean puertoEstandar = ("http".equalsIgnoreCase(scheme) && port == 80)
-                || ("https".equalsIgnoreCase(scheme) && port == 443)
-                || (forwardedProto != null && !forwardedProto.isEmpty());
-
-        String puertoStr = puertoEstandar ? "" : ":" + port;
-        return scheme + "://" + host + puertoStr + request.getContextPath();
+    /**
+     * Devuelve la URL base confiable definida en configuración del servidor (APP_BASE_URL / app.base.url),
+     * evitando Host Header Injection / Password Reset Poisoning (SEC-06).
+     */
+    private String construirUrlBase() {
+        return this.appBaseUrl;
     }
 }

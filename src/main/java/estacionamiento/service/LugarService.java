@@ -138,6 +138,34 @@ public class LugarService {
         return lugar;
     }
 
+    /**
+     * Valida que el lugar físico pertenezca a la cochera autorizada (anti-IDOR SEC-05).
+     */
+    public void validarPertenenciaACochera(Integer codigoLugar, Integer codigoCocheraAutorizada) {
+        if (codigoCocheraAutorizada == null) {
+            throw new SecurityException("No se especificó una cochera autorizada.");
+        }
+        Lugar lugar = buscarLugarPorCodigo(codigoLugar);
+        if (lugar.getCochera() == null
+                || !codigoCocheraAutorizada.equals(lugar.getCochera().getCodigo())) {
+            throw new SecurityException("No tenés autorización para operar sobre un lugar físico de otra cochera.");
+        }
+    }
+
+    public void actualizarLugarEnCochera(Integer codigoLugar, Lugar lugarActualizado, Integer codigoCocheraAutorizada) {
+        validarPertenenciaACochera(codigoLugar, codigoCocheraAutorizada);
+        if (lugarActualizado != null && lugarActualizado.getCochera() != null
+                && !codigoCocheraAutorizada.equals(lugarActualizado.getCochera().getCodigo())) {
+            throw new SecurityException("No podés reasignar un lugar físico hacia una cochera no autorizada.");
+        }
+        actualizarLugar(codigoLugar, lugarActualizado);
+    }
+
+    public void darDeBajaLugarEnCochera(Integer codigoLugar, Integer codigoCocheraAutorizada) {
+        validarPertenenciaACochera(codigoLugar, codigoCocheraAutorizada);
+        darDeBajaLugar(codigoLugar);
+    }
+
     // MODIFICACIÓN
     public void actualizarLugar(Integer codigo, Lugar lugarActualizado) {
 

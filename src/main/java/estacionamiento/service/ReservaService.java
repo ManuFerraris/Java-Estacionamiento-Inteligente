@@ -266,6 +266,13 @@ public class ReservaService {
         	throw new IllegalArgumentException( "El vehículo no se encuentra registrado.");
         }
 
+        // Validación anti-IDOR (SEC-04): el vehículo debe pertenecer al cliente autenticado
+        if (vehiculo.getUsuario() == null
+                || vehiculo.getUsuario().getNumero() == null
+                || !vehiculo.getUsuario().getNumero().equals(numeroUsuario)) {
+            throw new IllegalArgumentException("El vehículo seleccionado no pertenece a tu cuenta.");
+        }
+
         Usuario usuario = usuarioRepository.buscarPorNumero(numeroUsuario);
         if (usuario == null) {
             throw new IllegalArgumentException("El usuario no existe.");
@@ -764,6 +771,24 @@ public class ReservaService {
     	return reserva;
     }
     
+    /**
+     * Valida que la reserva pertenezca a la cochera autorizada (anti-IDOR SEC-05).
+     */
+    public void validarReservaPerteneceACochera(ReservaId idReserva, Integer codigoCocheraAutorizada) {
+        if (codigoCocheraAutorizada == null) {
+            throw new SecurityException("No se especificó una cochera autorizada para operar esta reserva.");
+        }
+        Reserva reserva = reservaRepository.buscarPorClave(idReserva);
+        if (reserva == null) {
+            throw new IllegalArgumentException("No se encontró ninguna reserva con los datos proporcionados.");
+        }
+        if (reserva.getLugar() == null
+                || reserva.getLugar().getCochera() == null
+                || !codigoCocheraAutorizada.equals(reserva.getLugar().getCochera().getCodigo())) {
+            throw new SecurityException("No tenés autorización para operar reservas pertenecientes a otra cochera.");
+        }
+    }
+
     // Mini consulta para determinar el estado del pago
     public EstadoPago consultarEstadoPago(int idPago) {
     	Pago pago = pagoRepository.buscarPorClave(idPago);

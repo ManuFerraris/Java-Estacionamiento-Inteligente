@@ -670,6 +670,7 @@
 	        try {
 	            const params = new URLSearchParams();
 	            params.append('accion', 'generarQrMP');
+	            params.append('codigoCochera', '<%= cocheraActual != null ? cocheraActual.getCodigo() : "" %>');
 	            params.append('patente', document.getElementById('mpPatente').value);
 	            params.append('numeroUsuario', document.getElementById('mpUsuario').value);
 	            params.append('numeroTipoEstadia', document.getElementById('mpTipoEstadia').value);
