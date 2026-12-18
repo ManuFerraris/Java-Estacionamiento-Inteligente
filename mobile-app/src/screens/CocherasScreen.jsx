@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Pressable,
   RefreshControl,
   StyleSheet,
   Text,
@@ -12,7 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { obtenerCocherasApi } from '../api/cocherasApi';
 import { COLORS } from '../theme/colors';
 
-export default function CocherasScreen() {
+export default function CocherasScreen({ navigation }) {
   const [cocheras, setCocheras] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [refrescando, setRefrescando] = useState(false);
@@ -148,6 +149,22 @@ export default function CocherasScreen() {
                   ))}
                 </View>
               ) : null}
+
+              {cupos.some((c) => c.cupo > 0) ? (
+                <Pressable
+                  style={styles.reservarAquiBtn}
+                  onPress={() =>
+                    navigation.navigate('Reservas', {
+                      abrirNuevaReserva: true,
+                      cocheraPreseleccionadaId: item.codigo,
+                      ts: Date.now(),
+                    })
+                  }
+                >
+                  <Ionicons name="calendar-outline" size={16} color="#ffffff" />
+                  <Text style={styles.reservarAquiText}>Reservar en esta cochera</Text>
+                </Pressable>
+              ) : null}
             </View>
           );
         }}
@@ -239,4 +256,15 @@ const styles = StyleSheet.create({
   cupoBadgeOn: { backgroundColor: COLORS.primary },
   cupoBadgeOff: { backgroundColor: COLORS.textMuted },
   cupoBadgeText: { color: '#ffffff', fontSize: 11, fontWeight: '700' },
+  reservarAquiBtn: {
+    marginTop: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: COLORS.primary,
+    paddingVertical: 11,
+    borderRadius: 10,
+  },
+  reservarAquiText: { color: '#ffffff', fontSize: 13, fontWeight: '700' },
 });

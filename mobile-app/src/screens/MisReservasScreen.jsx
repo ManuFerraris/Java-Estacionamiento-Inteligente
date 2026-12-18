@@ -17,6 +17,7 @@ import {
   obtenerReservasApi,
   pagarPendienteApi,
 } from '../api/reservasApi';
+import NuevaReservaModal from '../components/NuevaReservaModal';
 import QrPassModal from '../components/QrPassModal';
 import { COLORS } from '../theme/colors';
 
@@ -51,13 +52,15 @@ function estiloEstado(estado) {
   }
 }
 
-export default function MisReservasScreen() {
+export default function MisReservasScreen({ navigation, route }) {
   const [reservas, setReservas] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [refrescando, setRefrescando] = useState(false);
   const [error, setError] = useState('');
   const [pagandoId, setPagandoId] = useState(null);
   const [cancelandoKey, setCancelandoKey] = useState(null);
+  const [modalNuevaAbierto, setModalNuevaAbierto] = useState(false);
+  const [cocheraPreseleccionadaId, setCocheraPreseleccionadaId] = useState(null);
   const [qrModal, setQrModal] = useState({
     visible: false,
     codigoQr: '',
@@ -86,6 +89,15 @@ export default function MisReservasScreen() {
   useEffect(() => {
     cargarReservas(false);
   }, [cargarReservas]);
+
+  // Si llegamos desde CocherasScreen con una cochera preseleccionada, abrimos el modal
+  useEffect(() => {
+    if (route?.params?.abrirNuevaReserva) {
+      setCocheraPreseleccionadaId(route.params.cocheraPreseleccionadaId ?? null);
+      setModalNuevaAbierto(true);
+      navigation.setParams({ abrirNuevaReserva: false });
+    }
+  }, [route?.params?.abrirNuevaReserva, route?.params?.cocheraPreseleccionadaId, route?.params?.ts, navigation]);
 
   const pagosPendientes = useMemo(() => {
     const items = [];
@@ -214,39 +226,52 @@ export default function MisReservasScreen() {
           />
         }
         ListHeaderComponent={
-          pagosPendientes.length > 0 ? (
-            <View style={styles.pendingSection}>
-              <View style={styles.pendingHeader}>
-                <Ionicons name="wallet-outline" size={20} color={COLORS.warning} />
-                <Text style={styles.pendingTitle}>
-                  Pagos Pendientes ({pagosPendientes.length})
-                </Text>
-              </View>
-              {pagosPendientes.map((p) => (
-                <View key={p.key} style={styles.pendingItem}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.pendingTag}>
-                      {p.etiqueta} · {p.patente}
-                    </Text>
-                    <Text style={styles.pendingSub}>
-                      {p.cochera} · <Text style={styles.pendingAmount}>${p.monto}</Text>
-                    </Text>
-                  </View>
-                  <Pressable
-                    style={[styles.payBtn, pagandoId === p.idPago && styles.btnDisabled]}
-                    disabled={pagandoId === p.idPago}
-                    onPress={() => handlePagarPendiente(p.idPago)}
-                  >
-                    {pagandoId === p.idPago ? (
-                      <ActivityIndicator size="small" color={COLORS.text} />
-                    ) : (
-                      <Text style={styles.payBtnText}>Pagar</Text>
-                    )}
-                  </Pressable>
+          <View style={styles.headerActionsWrapper}>
+            <Pressable
+              style={styles.newReserveBtn}
+              onPress={() => {
+                setCocheraPreseleccionadaId(null);
+                setModalNuevaAbierto(true);
+              }}
+            >
+              <Ionicons name="add-circle" size={20} color={COLORS.text} />
+              <Text style={styles.newReserveBtnText}>+ Nueva Reserva</Text>
+            </Pressable>
+
+            {pagosPendientes.length > 0 ? (
+              <View style={styles.pendingSection}>
+                <View style={styles.pendingHeader}>
+                  <Ionicons name="wallet-outline" size={20} color={COLORS.warning} />
+                  <Text style={styles.pendingTitle}>
+                    Pagos Pendientes ({pagosPendientes.length})
+                  </Text>
                 </View>
-              ))}
-            </View>
-          ) : null
+                {pagosPendientes.map((p) => (
+                  <View key={p.key} style={styles.pendingItem}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.pendingTag}>
+                        {p.etiqueta} · {p.patente}
+                      </Text>
+                      <Text style={styles.pendingSub}>
+                        {p.cochera} · <Text style={styles.pendingAmount}>${p.monto}</Text>
+                      </Text>
+                    </View>
+                    <Pressable
+                      style={[styles.payBtn, pagandoId === p.idPago && styles.btnDisabled]}
+                      disabled={pagandoId === p.idPago}
+                      onPress={() => handlePagarPendiente(p.idPago)}
+                    >
+                      {pagandoId === p.idPago ? (
+                        <ActivityIndicator size="small" color={COLORS.text} />
+                      ) : (
+                        <Text style={styles.payBtnText}>Pagar</Text>
+                      )}
+                    </Pressable>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+          </View>
         }
         ListEmptyComponent={
           <View style={styles.emptyBox}>
@@ -331,6 +356,14 @@ export default function MisReservasScreen() {
         subtitulo={qrModal.subtitulo}
         codigoQr={qrModal.codigoQr}
       />
+
+      <NuevaReservaModal
+        visible={modalNuevaAbierto}
+        onClose={() => setModalNuevaAbierto(false)}
+        onReservaCreada={() => cargarReservas(true)}
+        onIrAVehiculos={() => navigation.navigate('Vehiculos')}
+        cocheraInicialId={cocheraPreseleccionadaId}
+      />
     </View>
   );
 }
@@ -348,6 +381,21 @@ const styles = StyleSheet.create({
   },
   errorText: { color: COLORS.danger, fontSize: 13, fontWeight: '600' },
   listContent: { padding: 14, gap: 12 },
+  headerActionsWrapper: { gap: 12, marginBottom: 4 },
+  newReserveBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: COLORS.gold,
+    paddingVertical: 14,
+    borderRadius: 14,
+  },
+  newReserveBtnText: {
+    color: COLORS.text,
+    fontSize: 16,
+    fontWeight: '800',
+  },
   emptyBox: { alignItems: 'center', paddingVertical: 54 },
   pendingSection: {
     backgroundColor: '#fffbeb',
