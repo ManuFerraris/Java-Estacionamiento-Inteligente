@@ -67,6 +67,79 @@ public class AuthApiServlet extends HttpServlet {
         }
     }
 
+    @Override
+    protected void doPut(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
+        String pathInfo = request.getPathInfo();
+
+        if ("/perfil".equals(pathInfo)) {
+            manejarActualizarPerfil(request, response);
+        } else if ("/password".equals(pathInfo)) {
+            manejarCambiarContrasenia(request, response);
+        } else {
+            JsonResponseUtil.enviarError(response, HttpServletResponse.SC_NOT_FOUND, "Endpoint no encontrado.");
+        }
+    }
+
+    private void manejarActualizarPerfil(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        try {
+            Integer userId = (Integer) request.getAttribute(JwtUtil.ATTR_USER_ID);
+            if (userId == null) {
+                JsonResponseUtil.enviarError(response, HttpServletResponse.SC_UNAUTHORIZED, "Autenticación requerida.");
+                return;
+            }
+            ApiRequests.ActualizarPerfilRequest body =
+                JsonResponseUtil.leerBody(request, ApiRequests.ActualizarPerfilRequest.class);
+
+            Usuario actualizado = usuarioService.actualizarDatosPerfilPropio(
+                userId,
+                body.getNombre(),
+                body.getApellido(),
+                body.getNumeroTelefono(),
+                body.getDireccion(),
+                body.getMail(),
+                body.getMailRecuperacion(),
+                body.getContraseniaActual()
+            );
+
+            JsonResponseUtil.enviarOk(response, UsuarioApiDTO.fromEntity(actualizado));
+        } catch (IllegalArgumentException e) {
+            JsonResponseUtil.enviarError(response, HttpServletResponse.SC_BAD_REQUEST, e.getMessage());
+        } catch (Exception e) {
+            AppLogger.error("Error inesperado en PUT /api/v1/auth/perfil", e);
+            JsonResponseUtil.enviarError(response, HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
+                "No se pudo actualizar el perfil del usuario.");
+        }
+    }
+
+    private void manejarCambiarContrasenia(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        try {
+            Integer userId = (Integer) request.getAttribute(JwtUtil.ATTR_USER_ID);
+            if (userId == null) {
+                JsonResponseUtil.enviarError(response, HttpServletResponse.SC_UNAUTHORIZED, "Autenticación requerida.");
+                return;
+            }
+            ApiRequests.CambiarContraseniaRequest body =
+                JsonResponseUtil.leerBody(request, ApiRequests.CambiarContraseniaRequest.class);
+
+            usuarioService.cambiarContraseniaPropia(
+                userId,
+                body.getContraseniaActual(),
+                body.getNuevaContrasenia(),
+                body.getConfirmarContrasenia()
+            );
+
+            Map<String, Object> data = new LinkedHashMap<>();
+            data.put("mensaje", "Contraseña actualizada correctamente.");
+            JsonResponseUtil.enviarOk(response, data);
+        } catch (IllegalArgumentException e) {
+            JsonResponseUtil.enviarError(response, HttpServletResponse.SC_BAD_REQUEST, e.getMessage());
+        } catch (Exception e) {
+            AppLogger.error("Error inesperado en PUT /api/v1/auth/password", e);
+            JsonResponseUtil.enviarError(response, HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
+                "No se pudo actualizar la contraseña.");
+        }
+    }
+
     private void manejarLogin(HttpServletRequest request, HttpServletResponse response) throws IOException {
         try {
             ApiRequests.LoginRequest body = JsonResponseUtil.leerBody(request, ApiRequests.LoginRequest.class);

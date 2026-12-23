@@ -289,6 +289,74 @@ public class UsuarioService {
 	    actualizar(numero, usuarioAActualizar);
 	}
 
+	/**
+	 * Actualiza únicamente los datos personales de perfil del usuario autenticado (sin tocar contraseña,
+	 * nombre de usuario ni rol). Si se modifica {@code mail}, exige {@code contraseniaActual} válida (SEC-15).
+	 */
+	public Usuario actualizarDatosPerfilPropio(
+	        Integer numero,
+	        String nombre,
+	        String apellido,
+	        String numeroTelefono,
+	        String direccion,
+	        String mail,
+	        String mailRecuperacion,
+	        String contraseniaActual) {
+	    Usuario existente = buscarPorNumero(numero);
+
+	    Usuario editado = new Usuario();
+	    editado.setNumero(existente.getNumero());
+	    editado.setNombre(nombre != null ? nombre.trim() : null);
+	    editado.setApellido(apellido != null ? apellido.trim() : null);
+	    editado.setNumeroTelefono(numeroTelefono != null ? numeroTelefono.trim() : null);
+	    editado.setDireccion(direccion != null ? direccion.trim() : null);
+	    editado.setMail(mail != null ? mail.trim() : null);
+	    editado.setMailRecuperacion(
+	        mailRecuperacion != null && !mailRecuperacion.trim().isEmpty()
+	            ? mailRecuperacion.trim()
+	            : null
+	    );
+	    // Campos inmutables desde autogestión de perfil
+	    editado.setNombreUsuario(existente.getNombreUsuario());
+	    editado.setRol(existente.getRol());
+	    // Contraseña en null para preservar el hash actual
+	    editado.setContrasenia(null);
+
+	    actualizarPerfilPropio(numero, editado, contraseniaActual);
+	    return buscarPorNumero(numero);
+	}
+
+	/**
+	 * Cambia la contraseña del usuario autenticado validando contraseña actual (BCrypt),
+	 * política mínima de longitud y coincidencia con la confirmación.
+	 */
+	public void cambiarContraseniaPropia(
+	        Integer numero,
+	        String contraseniaActual,
+	        String nuevaContrasenia,
+	        String confirmarContrasenia) {
+	    validarPoliticaContrasenia(nuevaContrasenia, true);
+	    if (confirmarContrasenia == null || !nuevaContrasenia.equals(confirmarContrasenia)) {
+	        throw new IllegalArgumentException("Las contraseñas nuevas no coinciden.");
+	    }
+
+	    Usuario existente = buscarPorNumero(numero);
+
+	    Usuario editado = new Usuario();
+	    editado.setNumero(existente.getNumero());
+	    editado.setNombre(existente.getNombre());
+	    editado.setApellido(existente.getApellido());
+	    editado.setNombreUsuario(existente.getNombreUsuario());
+	    editado.setMail(existente.getMail());
+	    editado.setMailRecuperacion(existente.getMailRecuperacion());
+	    editado.setDireccion(existente.getDireccion());
+	    editado.setNumeroTelefono(existente.getNumeroTelefono());
+	    editado.setRol(existente.getRol());
+	    editado.setContrasenia(nuevaContrasenia);
+
+	    actualizarPerfilPropio(numero, editado, contraseniaActual);
+	}
+
 	// Siempre devolvemos el mensaje genérico y ejecutamos BCrypt dummy si el usuario no existe (SEC-16).
 	public Usuario autenticar(String nombreUsuario, String contraseniaPlana) {
         if (esNuloOBlanco(nombreUsuario) || esNuloOBlanco(contraseniaPlana)) {

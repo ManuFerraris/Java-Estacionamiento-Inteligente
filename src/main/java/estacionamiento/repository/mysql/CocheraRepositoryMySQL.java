@@ -74,6 +74,8 @@ public class CocheraRepositoryMySQL implements CocheraRepository {
                 cocheraExistente.setNombre(cocheraNuevosDatos.getNombre());
                 cocheraExistente.setDescripcion(cocheraNuevosDatos.getDescripcion());
                 cocheraExistente.setDireccion(cocheraNuevosDatos.getDireccion());
+                cocheraExistente.setLatitud(cocheraNuevosDatos.getLatitud());
+                cocheraExistente.setLongitud(cocheraNuevosDatos.getLongitud());
                 em.merge(cocheraExistente);
                 tx.commit();
             } else {

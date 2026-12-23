@@ -12,6 +12,7 @@ public class UsuarioApiDTO {
     private String apellido;
     private String nombreUsuario;
     private String mail;
+    private String mailRecuperacion;
     private String direccion;
     private String numeroTelefono;
     private String rol;
@@ -26,6 +27,7 @@ public class UsuarioApiDTO {
         dto.apellido = u.getApellido();
         dto.nombreUsuario = u.getNombreUsuario();
         dto.mail = u.getMail();
+        dto.mailRecuperacion = u.getMailRecuperacion();
         dto.direccion = u.getDireccion();
         dto.numeroTelefono = u.getNumeroTelefono();
         dto.rol = (u.getRol() != null) ? u.getRol().name() : null;
@@ -50,6 +52,10 @@ public class UsuarioApiDTO {
 
     public String getMail() {
         return mail;
+    }
+
+    public String getMailRecuperacion() {
+        return mailRecuperacion;
     }
 
     public String getDireccion() {

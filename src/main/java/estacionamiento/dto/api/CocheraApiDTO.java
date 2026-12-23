@@ -11,6 +11,8 @@ public class CocheraApiDTO {
     private String nombre;
     private String direccion;
     private String descripcion;
+    private Double latitud;
+    private Double longitud;
     private long lugaresActivos;
     private int cupoMensualistas;
     private List<CupoCocheraDTO> cuposPorModalidad;
@@ -23,6 +25,8 @@ public class CocheraApiDTO {
         this.nombre = cochera.getNombre();
         this.direccion = cochera.getDireccion();
         this.descripcion = cochera.getDescripcion();
+        this.latitud = cochera.getLatitud();
+        this.longitud = cochera.getLongitud();
         this.lugaresActivos = lugaresActivos;
         this.cupoMensualistas = cochera.getCupoMensualistas();
         this.cuposPorModalidad = cuposPorModalidad;
@@ -42,6 +46,14 @@ public class CocheraApiDTO {
 
     public String getDescripcion() {
         return descripcion;
+    }
+
+    public Double getLatitud() {
+        return latitud;
+    }
+
+    public Double getLongitud() {
+        return longitud;
     }
 
     public long getLugaresActivos() {

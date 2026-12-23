@@ -94,6 +94,10 @@ public final class JsonResponseUtil {
         enviar(response, HttpServletResponse.SC_CREATED, ApiResponse.ok(data));
     }
 
+    public static void enviarStatus(HttpServletResponse response, int status, Object data) throws IOException {
+        enviar(response, status, ApiResponse.ok(data));
+    }
+
     public static void enviarError(HttpServletResponse response, int status, String mensajeError) throws IOException {
         enviar(response, status, ApiResponse.error(mensajeError));
     }

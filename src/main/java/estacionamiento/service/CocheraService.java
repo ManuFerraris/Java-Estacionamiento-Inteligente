@@ -96,6 +96,29 @@ public class CocheraService {
                 "La descripción no puede superar los 255 caracteres."
             );
         }
+
+        validarCoordenadas(cochera.getLatitud(), cochera.getLongitud());
+    }
+
+    private void validarCoordenadas(Double latitud, Double longitud) {
+        if (latitud == null && longitud == null) {
+            return;
+        }
+        if (latitud == null || longitud == null) {
+            throw new IllegalArgumentException(
+                "Debés indicar tanto la latitud como la longitud, o dejar ambos campos vacíos."
+            );
+        }
+        if (Double.isNaN(latitud) || Double.isInfinite(latitud) || latitud < -90.0 || latitud > 90.0) {
+            throw new IllegalArgumentException(
+                "La latitud debe ser un número válido comprendido entre -90 y 90."
+            );
+        }
+        if (Double.isNaN(longitud) || Double.isInfinite(longitud) || longitud < -180.0 || longitud > 180.0) {
+            throw new IllegalArgumentException(
+                "La longitud debe ser un número válido comprendido entre -180 y 180."
+            );
+        }
     }
 
     public void guardar(Cochera cochera) {

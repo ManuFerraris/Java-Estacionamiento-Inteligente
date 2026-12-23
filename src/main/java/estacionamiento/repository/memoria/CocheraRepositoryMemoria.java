@@ -49,6 +49,8 @@ public class CocheraRepositoryMemoria implements CocheraRepository {
 			 cocheraExistente.setNombre(nuevaCochera.getNombre());
 			 cocheraExistente.setDireccion(nuevaCochera.getDireccion());
 			 cocheraExistente.setDescripcion(nuevaCochera.getDescripcion());
+			 cocheraExistente.setLatitud(nuevaCochera.getLatitud());
+			 cocheraExistente.setLongitud(nuevaCochera.getLongitud());
 
 			 System.out.println("Cochera actualizada con exito, codigo: " + codigo + " "
 					 + nuevaCochera.getNombre() + " ubicada en: "

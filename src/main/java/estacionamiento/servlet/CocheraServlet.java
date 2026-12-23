@@ -81,6 +81,8 @@ public class CocheraServlet extends HttpServlet {
                     nuevaCochera.setNombre(request.getParameter("nombre"));
                     nuevaCochera.setDescripcion(request.getParameter("descripcion"));
                     nuevaCochera.setDireccion(request.getParameter("direccion"));
+                    nuevaCochera.setLatitud(parsearCoordenadaOpcional(request.getParameter("latitud"), "latitud"));
+                    nuevaCochera.setLongitud(parsearCoordenadaOpcional(request.getParameter("longitud"), "longitud"));
 
                     cocheraService.guardar(nuevaCochera);
 
@@ -98,6 +100,8 @@ public class CocheraServlet extends HttpServlet {
                     cocheraEditada.setNombre(request.getParameter("nombre"));
                     cocheraEditada.setDescripcion(request.getParameter("descripcion"));
                     cocheraEditada.setDireccion(request.getParameter("direccion"));
+                    cocheraEditada.setLatitud(parsearCoordenadaOpcional(request.getParameter("latitud"), "latitud"));
+                    cocheraEditada.setLongitud(parsearCoordenadaOpcional(request.getParameter("longitud"), "longitud"));
 
                     cocheraService.actualizar(codigo, cocheraEditada);
 
@@ -177,6 +181,26 @@ public class CocheraServlet extends HttpServlet {
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException(
                 "El código de la cochera debe ser numérico."
+            );
+        }
+    }
+
+    private Double parsearCoordenadaOpcional(String valor, String nombreCampo) {
+        if (valor == null || valor.trim().isEmpty()) {
+            return null;
+        }
+        String normalizado = valor.trim().replace(',', '.');
+        try {
+            double parsed = Double.parseDouble(normalizado);
+            if (Double.isNaN(parsed) || Double.isInfinite(parsed)) {
+                throw new IllegalArgumentException(
+                    "El valor de " + nombreCampo + " no es un número válido."
+                );
+            }
+            return parsed;
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException(
+                "El valor de " + nombreCampo + " no es un número válido."
             );
         }
     }

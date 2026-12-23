@@ -73,3 +73,16 @@ body {
   justify-content: center;
   font-size: 1.4rem;
 }
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background-color: #ffffff !important;
+  }
+  .card {
+    box-shadow: none !important;
+    border: 1px solid #dee2e6 !important;
+  }
+}

@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Linking,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -9,9 +10,16 @@ import {
   Text,
   View,
 } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
 import QRCode from 'react-native-qrcode-svg';
 import { Ionicons } from '@expo/vector-icons';
-import { obtenerMiPlanApi } from '../api/suscripcionesApi';
+import {
+  cambiarPlanApi,
+  cancelarDowngradeApi,
+  obtenerMiPlanApi,
+  obtenerPlanesDisponiblesApi,
+  pagarSuscripcionPendienteApi,
+} from '../api/suscripcionesApi';
 import QrPassModal from '../components/QrPassModal';
 import { useAuth } from '../context/AuthContext';
 import { COLORS } from '../theme/colors';
@@ -27,23 +35,55 @@ function formatearFecha(isoStr) {
   });
 }
 
-export default function MiPlanScreen() {
-  const { usuario, logout } = useAuth();
+function formatearPrecio(valor) {
+  if (valor == null) return 'Consultar';
+  const num = Number(valor);
+  if (Number.isNaN(num)) return `$${valor}`;
+  return `$${num.toLocaleString('es-AR', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+async function abrirCheckoutSeguro(url) {
+  if (typeof url !== 'string' || !url.startsWith('https://')) {
+    throw new Error('No se recibió un enlace seguro de Mercado Pago.');
+  }
+  try {
+    await WebBrowser.openBrowserAsync(url);
+  } catch {
+    await Linking.openURL(url);
+  }
+}
+
+export default function MiPlanScreen({ navigation }) {
+  const { usuario } = useAuth();
   const [miPlan, setMiPlan] = useState(null);
+  const [planes, setPlanes] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [refrescando, setRefrescando] = useState(false);
   const [error, setError] = useState('');
+
+  const [pagandoId, setPagandoId] = useState(null);
+  const [cambiandoPlanCodigo, setCambiandoPlanCodigo] = useState(null);
+  const [cancelandoDowngrade, setCancelandoDowngrade] = useState(false);
+
   const [patenteSel, setPatenteSel] = useState('');
   const [qrAmpliado, setQrAmpliado] = useState(false);
 
-  const cargarPlan = useCallback(async (esRefresh = false) => {
+  const cargarTodo = useCallback(async (esRefresh = false) => {
     if (esRefresh) setRefrescando(true);
     else setCargando(true);
     setError('');
     try {
-      const data = await obtenerMiPlanApi();
-      setMiPlan(data);
-      const patentes = Object.keys(data?.qrsMensualistaPorPatente || {});
+      const [planData, planesData] = await Promise.all([
+        obtenerMiPlanApi(),
+        obtenerPlanesDisponiblesApi(),
+      ]);
+      setMiPlan(planData);
+      setPlanes(Array.isArray(planesData) ? planesData : []);
+
+      const patentes = Object.keys(planData?.qrsMensualistaPorPatente || {});
       if (patentes.length > 0) {
         setPatenteSel((prev) => (prev && patentes.includes(prev) ? prev : patentes[0]));
       }
@@ -56,27 +96,110 @@ export default function MiPlanScreen() {
   }, []);
 
   useEffect(() => {
-    cargarPlan(false);
-  }, [cargarPlan]);
+    cargarTodo(false);
+  }, [cargarTodo]);
 
-  const confirmarLogout = () => {
-    Alert.alert('Cerrar sesión', '¿Querés cerrar tu sesión en este dispositivo?', [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Salir', style: 'destructive', onPress: () => logout() },
-    ]);
+  const precioPlanActual = useMemo(() => {
+    if (!miPlan?.tieneSuscripcionActiva || miPlan.codigoPlan == null) return null;
+    const planObj = planes.find((p) => Number(p.codigo) === Number(miPlan.codigoPlan));
+    return planObj?.precioVigente != null ? Number(planObj.precioVigente) : null;
+  }, [miPlan, planes]);
+
+  const handlePagarPendiente = async (idPagoSuscripcion) => {
+    setPagandoId(idPagoSuscripcion);
+    try {
+      const res = await pagarSuscripcionPendienteApi(idPagoSuscripcion);
+      await abrirCheckoutSeguro(res?.urlCheckout);
+      await cargarTodo(true);
+    } catch (err) {
+      Alert.alert(
+        'Error de pago',
+        err.message || 'No se pudo iniciar el pago de tu comprobante de suscripción.'
+      );
+    } finally {
+      setPagandoId(null);
+    }
+  };
+
+  const confirmarCambioPlan = (plan, etiquetaAccion, detalleConfirmacion) => {
+    Alert.alert(
+      `${etiquetaAccion}: ${plan.nombre}`,
+      `Tarifa vigente: ${formatearPrecio(plan.precioVigente)} / mes.\n\n${detalleConfirmacion}`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Confirmar',
+          onPress: async () => {
+            setCambiandoPlanCodigo(plan.codigo);
+            try {
+              const res = await cambiarPlanApi(plan.codigo);
+              const mensaje = res?.resultado?.mensaje || 'Operación procesada correctamente.';
+
+              if (typeof res?.urlCheckout === 'string' && res.urlCheckout.startsWith('https://')) {
+                await abrirCheckoutSeguro(res.urlCheckout);
+                await cargarTodo(true);
+              } else {
+                await cargarTodo(true);
+                Alert.alert('Plan actualizado', mensaje);
+              }
+            } catch (err) {
+              Alert.alert(
+                'No se pudo procesar',
+                err.message || 'Ocurrió un error al solicitar el cambio de plan.'
+              );
+            } finally {
+              setCambiandoPlanCodigo(null);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const confirmarCancelarDowngrade = () => {
+    Alert.alert(
+      'Cancelar cambio programado',
+      `¿Querés cancelar el cambio programado al plan ${miPlan?.planSiguiente}? Mantendrás tu plan actual en el próximo ciclo.`,
+      [
+        { text: 'No', style: 'cancel' },
+        {
+          text: 'Sí, cancelar',
+          style: 'destructive',
+          onPress: async () => {
+            setCancelandoDowngrade(true);
+            try {
+              const res = await cancelarDowngradeApi();
+              await cargarTodo(true);
+              Alert.alert(
+                'Cambio cancelado',
+                res?.mensaje || 'Se canceló el cambio programado correctamente.'
+              );
+            } catch (err) {
+              Alert.alert(
+                'Error',
+                err.message || 'No se pudo cancelar el cambio programado.'
+              );
+            } finally {
+              setCancelandoDowngrade(false);
+            }
+          },
+        },
+      ]
+    );
   };
 
   if (cargando) {
     return (
       <View style={styles.centered}>
         <ActivityIndicator size="large" color={COLORS.primary} />
-        <Text style={styles.mutedText}>Cargando tu plan...</Text>
+        <Text style={styles.mutedText}>Cargando tu plan y beneficios...</Text>
       </View>
     );
   }
 
   const politica = miPlan?.politicaReserva;
   const pendientes = Array.isArray(miPlan?.pagosPendientes) ? miPlan.pagosPendientes : [];
+  const tienePendientes = pendientes.length > 0;
   const qrs = miPlan?.qrsMensualistaPorPatente || {};
   const patentes = Object.keys(qrs);
   const qrActual = patenteSel ? qrs[patenteSel] : '';
@@ -93,13 +216,13 @@ export default function MiPlanScreen() {
       refreshControl={
         <RefreshControl
           refreshing={refrescando}
-          onRefresh={() => cargarPlan(true)}
+          onRefresh={() => cargarTodo(true)}
           colors={[COLORS.primary]}
         />
       }
     >
-      {/* Perfil */}
-      <View style={styles.profileCard}>
+      {/* Perfil (acceso rápido a editar perfil) */}
+      <Pressable style={styles.profileCard} onPress={() => navigation.navigate('Perfil')}>
         <View style={styles.avatar}>
           <Ionicons name="person" size={26} color={COLORS.gold} />
         </View>
@@ -111,7 +234,8 @@ export default function MiPlanScreen() {
             @{usuario?.nombreUsuario} · {usuario?.mail}
           </Text>
         </View>
-      </View>
+        <Ionicons name="chevron-forward" size={20} color="rgba(255,255,255,0.75)" />
+      </Pressable>
 
       {error ? (
         <View style={styles.errorBox}>
@@ -147,14 +271,26 @@ export default function MiPlanScreen() {
               Vigencia: {formatearFecha(miPlan.fechaDesde)} al {formatearFecha(miPlan.fechaHasta)}
             </Text>
             {miPlan.planSiguiente ? (
-              <Text style={styles.downgradeNote}>
-                Cambio programado para el próximo ciclo: {miPlan.planSiguiente}
-              </Text>
+              <View style={styles.downgradeBox}>
+                <Text style={styles.downgradeNote}>
+                  Cambio programado para el próximo ciclo: {miPlan.planSiguiente}
+                </Text>
+                <Pressable
+                  style={[styles.cancelDowngradeBtn, cancelandoDowngrade && styles.btnDisabled]}
+                  disabled={cancelandoDowngrade}
+                  onPress={confirmarCancelarDowngrade}
+                >
+                  <Text style={styles.cancelDowngradeText}>
+                    {cancelandoDowngrade ? 'Cancelando...' : 'Cancelar cambio'}
+                  </Text>
+                </Pressable>
+              </View>
             ) : null}
           </>
         ) : (
           <Text style={styles.metaText}>
-            Operás como Cliente Eventual sin suscripción activa.
+            Operás como Cliente Eventual sin suscripción activa. Elegí un plan debajo para acceder a
+            descuentos y mayor anticipación.
           </Text>
         )}
       </View>
@@ -173,7 +309,7 @@ export default function MiPlanScreen() {
               {politica.diasAnticipacionMax} día(s) ({politica.horasAnticipacionMax} hs)
             </Text>
           </View>
-          <View style={styles.benefitRow}>
+          <View style={[styles.benefitRow, { borderBottomWidth: 0 }]}>
             <Text style={styles.benefitLabel}>Cancelación +24 hs</Text>
             <Text style={styles.benefitValue}>
               {politica.reembolsoCancelacion24h ? 'Seña reembolsable' : 'Sin reembolso'}
@@ -182,22 +318,178 @@ export default function MiPlanScreen() {
         </View>
       ) : null}
 
-      {/* Comprobantes pendientes */}
-      {pendientes.length > 0 ? (
-        <View style={[styles.card, { borderColor: '#fde68a', backgroundColor: '#fffbeb' }]}>
-          <Text style={styles.sectionTitle}>
-            Cuotas Pendientes ({pendientes.length})
-          </Text>
+      {/* Comprobantes pendientes con botón Pagar ahora */}
+      {tienePendientes ? (
+        <View style={[styles.card, styles.pendingCard]}>
+          <View style={styles.pendingHeader}>
+            <Ionicons name="receipt-outline" size={20} color={COLORS.warning} />
+            <Text style={styles.pendingTitle}>
+              Pagos de Suscripción Pendientes ({pendientes.length})
+            </Text>
+          </View>
           {pendientes.map((p) => (
-            <View key={p.id} style={styles.benefitRow}>
-              <Text style={styles.benefitLabel}>
-                Comprobante #{p.id} ({formatearFecha(p.fechaHoraEmision)})
-              </Text>
-              <Text style={[styles.benefitValue, { color: COLORS.danger }]}>${p.monto}</Text>
+            <View key={p.id} style={styles.pendingItem}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.pendingLabel}>Comprobante #{p.id}</Text>
+                <Text style={styles.pendingSub}>
+                  Emitido: {formatearFecha(p.fechaHoraEmision)} ·{' '}
+                  <Text style={styles.pendingAmount}>{formatearPrecio(p.monto)}</Text>
+                </Text>
+              </View>
+              <Pressable
+                style={[styles.payNowBtn, pagandoId === p.id && styles.btnDisabled]}
+                disabled={pagandoId === p.id}
+                onPress={() => handlePagarPendiente(p.id)}
+              >
+                {pagandoId === p.id ? (
+                  <ActivityIndicator size="small" color={COLORS.text} />
+                ) : (
+                  <Text style={styles.payNowText}>Pagar ahora</Text>
+                )}
+              </Pressable>
             </View>
           ))}
         </View>
       ) : null}
+
+      {/* Catálogo de Planes Disponibles */}
+      <View style={styles.card}>
+        <Text style={styles.sectionTitle}>Planes Disponibles</Text>
+        {tienePendientes ? (
+          <Text style={styles.pendingHint}>
+            Aboná tus comprobantes pendientes antes de solicitar un cambio de plan.
+          </Text>
+        ) : null}
+
+        {planes.length === 0 ? (
+          <Text style={styles.metaText}>No hay planes disponibles en este momento.</Text>
+        ) : (
+          <View style={styles.planesList}>
+            {planes.map((plan) => {
+              const esPlanActual =
+                Boolean(miPlan?.tieneSuscripcionActiva) &&
+                Number(miPlan.codigoPlan) === Number(plan.codigo);
+              const precioNum = plan.precioVigente != null ? Number(plan.precioVigente) : null;
+
+              let etiquetaBoton = 'Contratar';
+              let estiloBoton = styles.planBtnPrimary;
+              let textoBotonEstilo = styles.planBtnTextLight;
+              let detalleConfirm =
+                'Se activará el ciclo mensual y se abrirá Mercado Pago para completar el pago.';
+
+              if (miPlan?.tieneSuscripcionActiva && !esPlanActual) {
+                if (precioPlanActual != null && precioNum != null) {
+                  if (precioNum > precioPlanActual) {
+                    etiquetaBoton = 'Mejorar plan';
+                    estiloBoton = styles.planBtnSuccess;
+                    textoBotonEstilo = styles.planBtnTextLight;
+                    detalleConfirm =
+                      'El upgrade se aplica de inmediato con cobro prorrateado por los días restantes del ciclo actual vía Mercado Pago.';
+                  } else if (precioNum < precioPlanActual) {
+                    etiquetaBoton = 'Cambiar al próximo ciclo';
+                    estiloBoton = styles.planBtnOutline;
+                    textoBotonEstilo = styles.planBtnTextPrimary;
+                    detalleConfirm =
+                      'Mantendrás tu plan actual hasta el vencimiento del ciclo y el nuevo plan se activará automáticamente en la próxima renovación (sin cargos ahora).';
+                  } else {
+                    etiquetaBoton = 'Cambiar plan';
+                    estiloBoton = styles.planBtnOutline;
+                    textoBotonEstilo = styles.planBtnTextPrimary;
+                    detalleConfirm =
+                      'El cambio lateral de igual tarifa se aplica de inmediato conservando tu vencimiento actual sin cargos adicionales.';
+                  }
+                }
+              }
+
+              const procesandoEste = cambiandoPlanCodigo === plan.codigo;
+
+              return (
+                <View
+                  key={plan.codigo}
+                  style={[styles.planItemCard, esPlanActual && styles.planItemActual]}
+                >
+                  <View style={styles.rowBetween}>
+                    <Text style={styles.planItemTitle}>{plan.nombre}</Text>
+                    {esPlanActual ? (
+                      <View style={styles.badgeCurrent}>
+                        <Text style={styles.badgeCurrentText}>Plan Actual</Text>
+                      </View>
+                    ) : plan.incluyeBoxMensual ? (
+                      <View style={styles.badgeMensual}>
+                        <Text style={styles.badgeMensualText}>Mensualista</Text>
+                      </View>
+                    ) : null}
+                  </View>
+
+                  <Text style={styles.planPrice}>
+                    {formatearPrecio(plan.precioVigente)}
+                    {plan.precioVigente != null ? (
+                      <Text style={styles.planPriceUnit}> / mes</Text>
+                    ) : null}
+                  </Text>
+
+                  {plan.detalle ? <Text style={styles.planDetail}>{plan.detalle}</Text> : null}
+
+                  <View style={styles.planTagsRow}>
+                    <View style={styles.planTag}>
+                      <Text style={styles.planTagText}>{plan.porcentajeDescuento}% desc.</Text>
+                    </View>
+                    <View style={styles.planTag}>
+                      <Text style={styles.planTagText}>{plan.diasAnticipacionMax} días ant.</Text>
+                    </View>
+                    <View style={styles.planTag}>
+                      <Text style={styles.planTagText}>
+                        {plan.reembolsoCancelacion24h ? 'Reemb. +24h' : 'Sin reemb.'}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {plan.incluyeBoxMensual ? (
+                    <View style={styles.presencialBox}>
+                      <Ionicons name="business-outline" size={15} color={COLORS.primary} />
+                      <Text style={styles.presencialText}>
+                        Alta presencial: acercate a la cochera para asignar tu box fijo.
+                      </Text>
+                    </View>
+                  ) : esPlanActual ? (
+                    <View style={styles.currentPlanBtn}>
+                      <Text style={styles.currentPlanBtnText}>Tu plan vigente</Text>
+                    </View>
+                  ) : !plan.disponibleAutogestion ? (
+                    <View style={styles.currentPlanBtn}>
+                      <Text style={styles.currentPlanBtnText}>Sin precio configurado</Text>
+                    </View>
+                  ) : (
+                    <Pressable
+                      style={[
+                        styles.planActionBtn,
+                        estiloBoton,
+                        (tienePendientes || cambiandoPlanCodigo != null || pagandoId != null) &&
+                          styles.btnDisabled,
+                      ]}
+                      disabled={tienePendientes || cambiandoPlanCodigo != null || pagandoId != null}
+                      onPress={() => confirmarCambioPlan(plan, etiquetaBoton, detalleConfirm)}
+                    >
+                      {procesandoEste ? (
+                        <ActivityIndicator
+                          size="small"
+                          color={
+                            estiloBoton === styles.planBtnOutline ? COLORS.primary : '#ffffff'
+                          }
+                        />
+                      ) : (
+                        <Text style={[styles.planBtnTextBase, textoBotonEstilo]}>
+                          {etiquetaBoton}
+                        </Text>
+                      )}
+                    </Pressable>
+                  )}
+                </View>
+              );
+            })}
+          </View>
+        )}
+      </View>
 
       {/* Pase QR Mensualista */}
       {esMensualistaConBox ? (
@@ -247,12 +539,6 @@ export default function MiPlanScreen() {
         </View>
       ) : null}
 
-      {/* Cerrar sesión */}
-      <Pressable style={styles.logoutBtn} onPress={confirmarLogout}>
-        <Ionicons name="log-out-outline" size={18} color={COLORS.danger} />
-        <Text style={styles.logoutText}>Cerrar Sesión</Text>
-      </Pressable>
-
       <QrPassModal
         visible={qrAmpliado}
         onClose={() => setQrAmpliado(false)}
@@ -296,11 +582,45 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
   },
+  pendingCard: {
+    borderColor: '#fde68a',
+    backgroundColor: '#fffbeb',
+    gap: 10,
+  },
+  pendingHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  pendingTitle: { fontSize: 15, fontWeight: '800', color: COLORS.text },
+  pendingItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#ffffff',
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  pendingLabel: { fontSize: 13, fontWeight: '800', color: COLORS.text },
+  pendingSub: { fontSize: 12, color: COLORS.textSecondary, marginTop: 2 },
+  pendingAmount: { fontWeight: '800', color: COLORS.danger },
+  payNowBtn: {
+    backgroundColor: COLORS.gold,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 10,
+  },
+  payNowText: { color: COLORS.text, fontWeight: '800', fontSize: 13 },
+  pendingHint: {
+    fontSize: 12,
+    color: COLORS.warning,
+    fontWeight: '700',
+    marginBottom: 10,
+  },
   rowBetween: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 8,
+    gap: 8,
   },
   sectionTitle: { fontSize: 15, fontWeight: '800', color: COLORS.text, marginBottom: 8 },
   badge: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999 },
@@ -311,12 +631,24 @@ const styles = StyleSheet.create({
   badgeTextMuted: { color: COLORS.textSecondary },
   planName: { fontSize: 20, fontWeight: '800', color: COLORS.primary, marginBottom: 4 },
   metaText: { fontSize: 13, color: COLORS.textSecondary, lineHeight: 19 },
-  downgradeNote: {
-    marginTop: 8,
-    fontSize: 12,
-    color: COLORS.info,
-    fontWeight: '700',
+  downgradeBox: {
+    marginTop: 10,
+    backgroundColor: COLORS.infoSoft,
+    padding: 12,
+    borderRadius: 12,
+    gap: 8,
   },
+  downgradeNote: { fontSize: 12, color: COLORS.primary, fontWeight: '700' },
+  cancelDowngradeBtn: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: COLORS.primary,
+    backgroundColor: '#ffffff',
+  },
+  cancelDowngradeText: { fontSize: 12, fontWeight: '700', color: COLORS.primary },
   benefitRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -327,6 +659,83 @@ const styles = StyleSheet.create({
   },
   benefitLabel: { fontSize: 13, color: COLORS.textSecondary },
   benefitValue: { fontSize: 13, fontWeight: '800', color: COLORS.text },
+  planesList: { gap: 12 },
+  planItemCard: {
+    backgroundColor: COLORS.background,
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  planItemActual: {
+    borderColor: COLORS.primary,
+    borderWidth: 2,
+    backgroundColor: '#eff6ff',
+  },
+  planItemTitle: { fontSize: 16, fontWeight: '800', color: COLORS.text, flex: 1 },
+  badgeCurrent: {
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  badgeCurrentText: { color: '#ffffff', fontSize: 11, fontWeight: '700' },
+  badgeMensual: {
+    backgroundColor: '#1e293b',
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  badgeMensualText: { color: '#ffffff', fontSize: 11, fontWeight: '700' },
+  planPrice: { fontSize: 19, fontWeight: '800', color: COLORS.primary, marginBottom: 4 },
+  planPriceUnit: { fontSize: 12, fontWeight: '600', color: COLORS.textMuted },
+  planDetail: { fontSize: 13, color: COLORS.textSecondary, marginBottom: 10, lineHeight: 18 },
+  planTagsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 },
+  planTag: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  planTagText: { fontSize: 11, fontWeight: '700', color: COLORS.textSecondary },
+  presencialBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: COLORS.surface,
+    padding: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  presencialText: { flex: 1, fontSize: 12, color: COLORS.textSecondary },
+  currentPlanBtn: {
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
+    alignItems: 'center',
+  },
+  currentPlanBtnText: { fontSize: 13, fontWeight: '700', color: COLORS.textMuted },
+  planActionBtn: {
+    paddingVertical: 12,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  planBtnPrimary: { backgroundColor: COLORS.primary },
+  planBtnSuccess: { backgroundColor: COLORS.success },
+  planBtnOutline: {
+    backgroundColor: '#ffffff',
+    borderWidth: 1.5,
+    borderColor: COLORS.primary,
+  },
+  planBtnTextBase: { fontSize: 14, fontWeight: '800' },
+  planBtnTextLight: { color: '#ffffff' },
+  planBtnTextPrimary: { color: COLORS.primary },
   chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12, marginBottom: 14 },
   chip: {
     paddingHorizontal: 12,
@@ -358,15 +767,5 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   expandBtnText: { color: '#ffffff', fontWeight: '700', fontSize: 14 },
-  logoutBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: COLORS.dangerSoft,
-    paddingVertical: 14,
-    borderRadius: 14,
-    marginTop: 4,
-  },
-  logoutText: { color: COLORS.danger, fontWeight: '800', fontSize: 15 },
+  btnDisabled: { opacity: 0.5 },
 });
