@@ -472,7 +472,7 @@ export default function MisReservasPage() {
   const abrirPaseQr = (r) => {
     setQrModal({
       abierto: true,
-      codigoQr: r.codigoQrFirmado,
+      codigoQr: r.qrToken || r.codigoQrFirmado,
       patente: r.patente,
       detalle: `${r.nombreCochera || 'Cochera'} · Box #${r.codigoLugar || '-'} · Ingreso: ${formatearFechaVisual(r.fechaDesde)}`,
     });
@@ -915,7 +915,7 @@ export default function MisReservasPage() {
 
                               <td className="text-end pe-3">
                                 <div className="d-flex justify-content-end gap-1 flex-wrap">
-                                  {r.codigoQrFirmado && (
+                                  {(r.qrToken || r.codigoQrFirmado) && (
                                     <button
                                       type="button"
                                       className="btn btn-primary btn-sm fw-semibold"

@@ -34,7 +34,7 @@ import estacionamiento.service.PagoService;
 import estacionamiento.service.ReservaService;
 import estacionamiento.service.SuscripcionService;
 import estacionamiento.util.AppLogger;
-import estacionamiento.util.QrSignatureUtil;
+import estacionamiento.util.QrTokenUtil;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -136,12 +136,12 @@ public class MisReservasServlet extends HttpServlet {
             List<Reserva> misReservas = reservaService.obtenerReservasPorUsuario(cliente.getNumero());
             request.setAttribute("misReservas", misReservas);
 
-            // Firmamos los Pases QR server-side con HMAC-SHA256 (SEC-08)
+            // Firmamos los Pases QR server-side con token compacto HMAC-SHA256 (QrTokenUtil)
             Map<ReservaId, String> qrsFirmadosPorReserva = new HashMap<>();
             if (misReservas != null) {
                 for (Reserva r : misReservas) {
                     if (r.getId() != null) {
-                        qrsFirmadosPorReserva.put(r.getId(), QrSignatureUtil.firmarQrReserva(r.getId()));
+                        qrsFirmadosPorReserva.put(r.getId(), QrTokenUtil.generarToken(r.getId()));
                     }
                 }
             }

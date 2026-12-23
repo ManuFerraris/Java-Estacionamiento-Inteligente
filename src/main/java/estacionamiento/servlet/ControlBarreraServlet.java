@@ -34,7 +34,7 @@ import estacionamiento.service.CocheraService;
 import estacionamiento.service.ReservaService;
 import estacionamiento.service.SuscripcionService;
 import estacionamiento.util.AppLogger;
-import estacionamiento.util.QrSignatureUtil;
+import estacionamiento.util.QrTokenUtil;
 import estacionamiento.service.MercadoPagoService;
 import estacionamiento.service.NotificacionService;
 
@@ -218,10 +218,12 @@ public class ControlBarreraServlet extends HttpServlet {
                 );
             }
 
-            // Flujo Mensualista: exige QR firmado SUSC|ID_USUARIO|CODIGO_PLAN|PATENTE|HMAC16 (sin patente manual)
-            boolean esFlujoMensualista = "MENSUALISTA".equalsIgnoreCase(tipoAcceso)
+            // Flujo Mensualista: si es token compacto de reserva (payload.hmac), nunca pasa por mensualista
+            boolean esTokenReserva = QrTokenUtil.pareceTokenReserva(qrBruto);
+            boolean esFlujoMensualista = !esTokenReserva && (
+                    "MENSUALISTA".equalsIgnoreCase(tipoAcceso)
                     || qrBruto.toUpperCase().startsWith("SUSC|")
-                    || !qrBruto.contains("|");
+                    || !qrBruto.contains("|"));
 
             if (esFlujoMensualista) {
                 AccesoMensualistaDTO acceso = suscripcionService.validarAccesoBarreraMensualista(
@@ -241,8 +243,8 @@ public class ControlBarreraServlet extends HttpServlet {
             String paramDefinitiva = request.getParameter("esDefinitiva"); // Si es una salida temporal o definitiva
             boolean esDefinitiva = paramDefinitiva == null || Boolean.parseBoolean(paramDefinitiva);
 
-            // Validamos firma HMAC-SHA256 del Pase QR de reserva antes de operar
-            ReservaId idReserva = QrSignatureUtil.validarYParsearQrReserva(qrBruto);
+            // Validamos firma HMAC-SHA256 en tiempo constante del token QR compacto antes de operar
+            ReservaId idReserva = QrTokenUtil.validarYDecodificar(qrBruto);
             String patente = idReserva.getPatenteVehiculo();
             reservaService.validarReservaPerteneceACochera(idReserva, codigoCocheraTerminal);
             
@@ -295,9 +297,11 @@ public class ControlBarreraServlet extends HttpServlet {
             }
 
         } catch (SecurityException e) {
+            AppLogger.warn("[BARRERA] Acceso denegado por firma QR o autorización inválida: " + e.getMessage());
             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
             out.print("{\"error\": \"" + escaparJson(e.getMessage()) + "\"}");
         } catch (IllegalArgumentException e) {
+            AppLogger.warn("[BARRERA] Solicitud QR rechazada: " + e.getMessage());
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             out.print("{\"error\": \"" + escaparJson(e.getMessage()) + "\"}");
         } catch (Exception e) {

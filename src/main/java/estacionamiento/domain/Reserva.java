@@ -54,7 +54,7 @@ public class Reserva {
     @JoinColumn(name="numero_pago_saldo")
     private Pago pagoSaldo;
 	
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name="codigo_lugar")
 	private Lugar lugar;
 	

@@ -11,7 +11,7 @@ import estacionamiento.domain.Usuario;
 import estacionamiento.domain.Vehiculo;
 import estacionamiento.util.AppLogger;
 import estacionamiento.util.EmailUtil;
-import estacionamiento.util.QrSignatureUtil;
+import estacionamiento.util.QrTokenUtil;
 import estacionamiento.util.QrUtil;
 
 import java.time.LocalDateTime;
@@ -107,13 +107,8 @@ public class NotificacionService {
         // 4. Disparo Asíncrono sin qr
         enviarCorreoAsync(correoDestino, asunto, cuerpo, "Confirmación de Reserva");
         
-        // Armamos la cadena firmada HMAC-SHA256 que lee la barrera (Patente|Usuario|TipoEstadia|FechaDesde|HMAC16)
-        String cadenaQR = QrSignatureUtil.firmarQrReserva(
-                patente,
-                reserva.getId().getNumeroUsuario(),
-                reserva.getId().getNumeroTipoEstadia(),
-                desde
-        );
+        // Generamos token QR compacto opaco firmado HMAC-SHA256 (Base64URL(payload).Base64URL(hmac))
+        String cadenaQR = QrTokenUtil.generarToken(reserva.getId());
 
         String cuerpoHtml = "<div style='font-family: Arial, sans-serif; color: #222; max-width: 600px;'>"
                 + "<p style='line-height: 1.5;'>" + cuerpo.replace("\n", "<br>") + "</p>"

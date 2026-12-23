@@ -1,12 +1,18 @@
 package estacionamiento.filter;
 
 import java.io.IOException;
+import java.io.PrintWriter;
+import java.time.Duration;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
 
 import estacionamiento.domain.RolesUsuario;
 import estacionamiento.domain.Usuario;
 import estacionamiento.util.CsrfTokenUtil;
 import estacionamiento.util.JsonResponseUtil;
 import estacionamiento.util.JwtUtil;
+import estacionamiento.util.RateLimiter;
 
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
@@ -22,6 +28,14 @@ import jakarta.servlet.http.HttpSession;
 @WebFilter("/*")
 public class SeguridadFilter implements Filter {
 
+    public static final int HTTP_TOO_MANY_REQUESTS = 429;
+    public static final int MAX_INTENTOS_LOGIN_POR_MINUTO = 10;
+    public static final int MAX_INTENTOS_SENSIBLES_POR_MINUTO = 5;
+    public static final Duration VENTANA_RATE_LIMIT = Duration.ofMinutes(1);
+
+    private static final String MENSAJE_RATE_LIMIT =
+        "Demasiados intentos. Esperá un momento e intentá nuevamente.";
+
     private static final String CSP_POLICY =
         "default-src 'self'; "
         + "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://sdk.mercadopago.com; "
@@ -32,6 +46,99 @@ public class SeguridadFilter implements Filter {
         + "frame-ancestors 'none'; "
         + "base-uri 'self'; "
         + "form-action 'self' https://www.mercadopago.com.ar https://sandbox.mercadopago.com.ar;";
+
+    private final RateLimiter rateLimiter;
+    private final Set<String> origenesCorsPermitidos;
+
+    public SeguridadFilter() {
+        this(new RateLimiter(), ApiCorsFilter.cargarOrigenesConfiguradosPublico());
+    }
+
+    public SeguridadFilter(RateLimiter rateLimiter, Set<String> origenesCorsPermitidos) {
+        this.rateLimiter = (rateLimiter != null) ? rateLimiter : new RateLimiter();
+        Set<String> normalizados = new HashSet<>();
+        if (origenesCorsPermitidos != null) {
+            for (String o : origenesCorsPermitidos) {
+                if (o != null) {
+                    String limpio = o.trim();
+                    while (limpio.endsWith("/")) {
+                        limpio = limpio.substring(0, limpio.length() - 1);
+                    }
+                    if (!limpio.isEmpty()) {
+                        normalizados.add(limpio.toLowerCase());
+                    }
+                }
+            }
+        }
+        this.origenesCorsPermitidos = Collections.unmodifiableSet(normalizados);
+    }
+
+    private boolean esOrigenCorsPermitido(String originHeader) {
+        if (originHeader == null || originHeader.trim().isEmpty()) {
+            return false;
+        }
+        String norm = originHeader.trim();
+        while (norm.endsWith("/")) {
+            norm = norm.substring(0, norm.length() - 1);
+        }
+        return origenesCorsPermitidos.contains(norm.toLowerCase());
+    }
+
+    private String extraerIpReal(HttpServletRequest req) {
+        String xff = req.getHeader("X-Forwarded-For");
+        if (xff != null && !xff.trim().isEmpty()) {
+            return xff.split(",")[0].trim();
+        }
+        String remote = req.getRemoteAddr();
+        return (remote != null && !remote.trim().isEmpty()) ? remote.trim() : "unknown";
+    }
+
+    private boolean aplicarRateLimitPerimetral(HttpServletRequest req, HttpServletResponse res, String path)
+            throws IOException {
+        String method = req.getMethod();
+        int limite = 0;
+        String bucketKey = null;
+
+        if ("POST".equalsIgnoreCase(method)
+                && ("/login".equals(path) || "/api/v1/auth/login".equals(path))) {
+            limite = MAX_INTENTOS_LOGIN_POR_MINUTO;
+            bucketKey = "rl:login:" + path + ":" + extraerIpReal(req);
+        } else if ("POST".equalsIgnoreCase(method)
+                && ("/recuperar-clave".equals(path)
+                    || "/registro".equals(path)
+                    || "/api/v1/auth/registro".equals(path))) {
+            limite = MAX_INTENTOS_SENSIBLES_POR_MINUTO;
+            bucketKey = "rl:sensible:" + path + ":" + extraerIpReal(req);
+        } else if ("PUT".equalsIgnoreCase(method) && "/api/v1/auth/password".equals(path)) {
+            limite = MAX_INTENTOS_SENSIBLES_POR_MINUTO;
+            bucketKey = "rl:password:" + extraerIpReal(req);
+        }
+
+        if (bucketKey == null) {
+            return true;
+        }
+
+        RateLimiter.Resultado resultado = rateLimiter.intentarConsumir(bucketKey, limite, VENTANA_RATE_LIMIT);
+        if (resultado.isPermitido()) {
+            return true;
+        }
+
+        res.setHeader("Retry-After", String.valueOf(resultado.getRetryAfterSegundos()));
+        if (path.startsWith("/api/")) {
+            JsonResponseUtil.enviarError(res, HTTP_TOO_MANY_REQUESTS, MENSAJE_RATE_LIMIT);
+        } else {
+            res.setStatus(HTTP_TOO_MANY_REQUESTS);
+            res.setContentType("text/html; charset=UTF-8");
+            PrintWriter out = res.getWriter();
+            if (out != null) {
+                out.write("<!DOCTYPE html><html lang='es'><head><meta charset='UTF-8'><title>429 - Demasiados intentos</title></head>"
+                    + "<body><h2>429 - Demasiados intentos</h2><p>" + MENSAJE_RATE_LIMIT + "</p>"
+                    + "<p>Intentá nuevamente en " + resultado.getRetryAfterSegundos() + " segundo(s).</p></body></html>");
+                out.flush();
+            }
+        }
+        return false;
+    }
 
     @Override
     public void init(FilterConfig filterConfig) throws ServletException {
@@ -101,7 +208,7 @@ public class SeguridadFilter implements Filter {
             return;
         }
 
-        // Excepción explícita para Webhook de Mercado Pago (autenticado vía HMAC-SHA256)
+        // Excepción explícita para Webhook de Mercado Pago (autenticado vía HMAC-SHA256, sin rate limit perimetral)
         if ("/api/webhook-mp".equals(path)) {
             aplicarHeadersSeguridad(req, res, path, false);
             chain.doFilter(request, response);
@@ -120,6 +227,11 @@ public class SeguridadFilter implements Filter {
                 : null;
 
         aplicarHeadersSeguridad(req, res, path, usuarioLogueado != null);
+
+        // Rate limiting perimetral para endpoints sensibles web (POST /login, /recuperar-clave, /registro)
+        if (!aplicarRateLimitPerimetral(req, res, path)) {
+            return;
+        }
 
         // Validación CSRF en tiempo constante para toda petición que muta estado (POST/PUT/DELETE)
         if (esMetodoMutacion(req.getMethod())) {
@@ -272,19 +384,41 @@ public class SeguridadFilter implements Filter {
     private void manejarApiV1Stateless(HttpServletRequest req, HttpServletResponse res, FilterChain chain, String pathBruto)
             throws IOException, ServletException {
         String path = normalizarPathApiV1(pathBruto);
-        aplicarHeadersSeguridad(req, res, path, true);
-
         String method = req.getMethod();
-        // Preflight CORS delegado a ApiCorsFilter
-        if ("OPTIONS".equalsIgnoreCase(method)) {
-            chain.doFilter(req, res);
-            return;
-        }
 
         // Rutas públicas explícitas de la API REST v1
         boolean esPublicaApiV1 =
                 ("POST".equalsIgnoreCase(method) && ("/api/v1/auth/login".equals(path) || "/api/v1/auth/registro".equals(path)))
                 || ("GET".equalsIgnoreCase(method) && "/api/v1/cocheras".equals(path));
+
+        // Security Headers + Cache-Control: no-store en rutas privadas /api/v1/*
+        aplicarHeadersSeguridad(req, res, path, !esPublicaApiV1);
+
+        // CORS estricto por lista blanca (sin Access-Control-Allow-Origin: *)
+        String origin = req.getHeader("Origin");
+        boolean origenPresente = origin != null && !origin.trim().isEmpty();
+        boolean origenPermitido = origenPresente && esOrigenCorsPermitido(origin);
+
+        if (origenPermitido) {
+            res.setHeader("Access-Control-Allow-Origin", origin.trim());
+            res.setHeader("Vary", "Origin");
+            res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
+            res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+        }
+
+        if ("OPTIONS".equalsIgnoreCase(method)) {
+            if (origenPresente && !origenPermitido) {
+                JsonResponseUtil.enviarError(res, HttpServletResponse.SC_FORBIDDEN, "Origen CORS no autorizado.");
+                return;
+            }
+            res.setStatus(HttpServletResponse.SC_NO_CONTENT);
+            return;
+        }
+
+        // Rate limiting perimetral por IP real para auth/registro/cambio de contraseña
+        if (!aplicarRateLimitPerimetral(req, res, path)) {
+            return;
+        }
 
         if (esPublicaApiV1) {
             chain.doFilter(req, res);

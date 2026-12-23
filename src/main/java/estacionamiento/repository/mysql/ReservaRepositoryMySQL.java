@@ -13,10 +13,25 @@ import jakarta.persistence.EntityManagerFactory;
 
 public class ReservaRepositoryMySQL implements ReservaRepository {
 
+    private static final String JPQL_SELECT_CON_RELACIONES =
+        "SELECT r FROM Reserva r " +
+        "LEFT JOIN FETCH r.lugar l " +
+        "LEFT JOIN FETCH l.cochera " +
+        "LEFT JOIN FETCH r.vehiculo v " +
+        "LEFT JOIN FETCH v.tipoVehiculo " +
+        "LEFT JOIN FETCH r.usuario " +
+        "LEFT JOIN FETCH r.tipoEstadia " +
+        "LEFT JOIN FETCH r.pagoSenia " +
+        "LEFT JOIN FETCH r.pagoSaldo ";
+
     private final EntityManagerFactory emf;
     
     public ReservaRepositoryMySQL() {
     	this.emf = JPAUtil.getEntityManagerFactory();
+    }
+
+    public ReservaRepositoryMySQL(EntityManagerFactory emf) {
+        this.emf = emf;
     }
     
     @Override
@@ -40,35 +55,55 @@ public class ReservaRepositoryMySQL implements ReservaRepository {
 
     @Override
     public Reserva buscarPorClave(ReservaId id) {
-        EntityManager em = emf.createEntityManager(); 
+        if (id == null || id.getPatenteVehiculo() == null || id.getFechaDesde() == null) {
+            return null;
+        }
+        EntityManager em = emf.createEntityManager();
         try {
-            String fechaTexto = id.getFechaDesde().toString().replace("T", " ") + "%";
-            String sql = "SELECT * FROM reserva WHERE patente = :patente " +
-                         "AND numero_usuario = :usuario " +
-                         "AND numero_tipo_estadia = :tipo " +
-                         "AND fecha_desde LIKE :fecha";
+            // Traemos la reserva y todas sus asociaciones (@ManyToOne) con LEFT JOIN FETCH
+            // antes de cerrar el EntityManager para evitar LazyInitializationException
+            // sobre lugar, lugar.cochera, pagoSenia, pagoSaldo, vehiculo.tipoVehiculo, etc.
+            String jpqlExacta = JPQL_SELECT_CON_RELACIONES +
+                "WHERE r.id.patenteVehiculo = :patente " +
+                "AND r.id.numeroUsuario = :usuario " +
+                "AND r.id.numeroTipoEstadia = :tipo " +
+                "AND r.id.fechaDesde = :fechaDesde";
 
-            Reserva reservaEncontrada = (Reserva) em.createNativeQuery(sql, Reserva.class)
+            List<Reserva> exactas = em.createQuery(jpqlExacta, Reserva.class)
                 .setParameter("patente", id.getPatenteVehiculo())
                 .setParameter("usuario", id.getNumeroUsuario())
                 .setParameter("tipo", id.getNumeroTipoEstadia())
-                .setParameter("fecha", fechaTexto)
-                .getSingleResult();
-            
-            // INICIALIZACIÓN FORZADA (ANTI-LAZY)
-            // Como la conexión sigue abierta, le pedimos un dato a ambos Pagos
-            // para que Hibernate los traiga a memoria real y no queden como Proxies fantasma.
-            if (reservaEncontrada.getPagoSenia() != null) {
-                reservaEncontrada.getPagoSenia().getEstado();
-            }
-            if (reservaEncontrada.getPagoSaldo() != null) {
-                reservaEncontrada.getPagoSaldo().getEstado();
+                .setParameter("fechaDesde", id.getFechaDesde())
+                .setMaxResults(1)
+                .getResultList();
+
+            if (!exactas.isEmpty()) {
+                return exactas.get(0);
             }
 
-            return reservaEncontrada;
-            
-        } catch (jakarta.persistence.NoResultException e) {
-            return null; 
+            // Respaldo tolerante a segundos/microsegundos en filas históricas (equivalente seguro al LIKE anterior)
+            LocalDateTime inicio = id.getFechaDesde();
+            LocalDateTime fin = (inicio.getSecond() == 0 && inicio.getNano() == 0)
+                ? inicio.plusMinutes(1)
+                : inicio.plusSeconds(1);
+
+            String jpqlRango = JPQL_SELECT_CON_RELACIONES +
+                "WHERE r.id.patenteVehiculo = :patente " +
+                "AND r.id.numeroUsuario = :usuario " +
+                "AND r.id.numeroTipoEstadia = :tipo " +
+                "AND r.id.fechaDesde >= :fechaInicio " +
+                "AND r.id.fechaDesde < :fechaFin";
+
+            List<Reserva> porRango = em.createQuery(jpqlRango, Reserva.class)
+                .setParameter("patente", id.getPatenteVehiculo())
+                .setParameter("usuario", id.getNumeroUsuario())
+                .setParameter("tipo", id.getNumeroTipoEstadia())
+                .setParameter("fechaInicio", inicio)
+                .setParameter("fechaFin", fin)
+                .setMaxResults(1)
+                .getResultList();
+
+            return porRango.isEmpty() ? null : porRango.get(0);
         } finally {
             em.close();
         }
@@ -78,7 +113,7 @@ public class ReservaRepositoryMySQL implements ReservaRepository {
     public List<Reserva> obtenerTodos() {
         EntityManager em = emf.createEntityManager();
         try {
-            return em.createQuery("SELECT r FROM Reserva r", Reserva.class).getResultList();
+            return em.createQuery(JPQL_SELECT_CON_RELACIONES, Reserva.class).getResultList();
         } finally {
             em.close();
         }
@@ -134,7 +169,7 @@ public class ReservaRepositoryMySQL implements ReservaRepository {
         try {
             // Buscamos reservas PENDIENTES, sin un pago total asociado, 
             // que comiencen antes de la fecha límite establecida (ej: dentro de 60 min)
-            String jpql = "SELECT r FROM Reserva r " +
+            String jpql = JPQL_SELECT_CON_RELACIONES +
                           "WHERE r.estado = :estado " +
                           "AND r.pagoSaldo IS NULL " +
                           "AND r.id.fechaDesde <= :limite";
@@ -152,12 +187,7 @@ public class ReservaRepositoryMySQL implements ReservaRepository {
 	public List<Reserva> buscarPorUsuario(Integer numeroUsuario) {
         EntityManager em = emf.createEntityManager();
         try {
-        	String jpql = "SELECT r FROM Reserva r " +
-                    "LEFT JOIN FETCH r.pagoSenia " +
-                    "LEFT JOIN FETCH r.pagoSaldo " +
-                    "LEFT JOIN FETCH r.vehiculo " +
-                    "LEFT JOIN FETCH r.tipoEstadia " +
-                    "LEFT JOIN FETCH r.lugar " +
+        	String jpql = JPQL_SELECT_CON_RELACIONES +
                     "WHERE r.id.numeroUsuario = :id " +
                     "ORDER BY r.id.fechaDesde DESC";
         	
@@ -175,13 +205,7 @@ public class ReservaRepositoryMySQL implements ReservaRepository {
 	    try {
 	        // Traemos las que están EN_CURSO, SALIDA_PARCIAL y las PENDIENTES 
 	        // para que el encargado vea quién está por entrar o quién está estacionado
-	        String jpql = "SELECT r FROM Reserva r " +
-	                      "LEFT JOIN FETCH r.vehiculo " +
-	                      "LEFT JOIN FETCH r.usuario " +
-	                      "LEFT JOIN FETCH r.tipoEstadia " +
-	                      "LEFT JOIN FETCH r.lugar l " +
-	                      "LEFT JOIN FETCH r.pagoSenia " +
-	                      "LEFT JOIN FETCH r.pagoSaldo " +
+	        String jpql = JPQL_SELECT_CON_RELACIONES +
 	                      "WHERE l.cochera.codigo = :codCochera " +
 	                      "AND r.estado IN (estacionamiento.domain.EstadoReserva.PENDIENTE, " +
 	                      "                 estacionamiento.domain.EstadoReserva.EN_CURSO, " +
@@ -199,14 +223,7 @@ public class ReservaRepositoryMySQL implements ReservaRepository {
 	public List<Reserva> obtenerTodasLasActivas() {
 		EntityManager em = emf.createEntityManager();
 		try {
-			
-	        String jpql = "SELECT r FROM Reserva r " +
-	                      "LEFT JOIN FETCH r.vehiculo " +
-	                      "LEFT JOIN FETCH r.usuario " +
-	                      "LEFT JOIN FETCH r.tipoEstadia " +
-	                      "LEFT JOIN FETCH r.lugar " +
-	                      "LEFT JOIN FETCH r.pagoSenia " +
-	                      "LEFT JOIN FETCH r.pagoSaldo " +
+	        String jpql = JPQL_SELECT_CON_RELACIONES +
 	                      "WHERE r.estado IN (estacionamiento.domain.EstadoReserva.PENDIENTE, " +
 	                      "                   estacionamiento.domain.EstadoReserva.EN_CURSO, " +
 	                      "                   estacionamiento.domain.EstadoReserva.SALIDA_PARCIAL) " +
