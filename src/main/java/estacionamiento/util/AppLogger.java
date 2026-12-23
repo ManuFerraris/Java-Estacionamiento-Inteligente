@@ -69,6 +69,11 @@ public class AppLogger {
         logger.log(Level.SEVERE, mensaje, excepcion);
     }
 
+    // Método estático para registrar ADVERTENCIAS (ej. intentos de QR adulterado, rechazos de seguridad)
+    public static void warn(String mensaje) {
+        logger.warning(mensaje);
+    }
+
     // Método estático para registrar INFORMACIÓN o advertencias
     public static void info(String mensaje) {
         logger.info(mensaje);

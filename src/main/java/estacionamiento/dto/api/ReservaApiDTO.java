@@ -5,7 +5,7 @@ import java.time.LocalDateTime;
 
 import estacionamiento.domain.EstadoReserva;
 import estacionamiento.domain.Reserva;
-import estacionamiento.util.QrSignatureUtil;
+import estacionamiento.util.QrTokenUtil;
 
 public class ReservaApiDTO {
 
@@ -25,6 +25,7 @@ public class ReservaApiDTO {
     private Integer idPagoSaldo;
     private BigDecimal montoSaldo;
     private String estadoPagoSaldo;
+    private String qrToken;
     private String codigoQrFirmado;
 
     public static ReservaApiDTO fromEntity(Reserva r) {
@@ -63,7 +64,9 @@ public class ReservaApiDTO {
         if (r.getEstado() == EstadoReserva.PENDIENTE
                 || r.getEstado() == EstadoReserva.EN_CURSO
                 || r.getEstado() == EstadoReserva.SALIDA_PARCIAL) {
-            dto.codigoQrFirmado = QrSignatureUtil.firmarQrReserva(r.getId());
+            String tokenFirmado = QrTokenUtil.generarToken(r.getId());
+            dto.qrToken = tokenFirmado;
+            dto.codigoQrFirmado = tokenFirmado;
         }
 
         return dto;
@@ -131,6 +134,10 @@ public class ReservaApiDTO {
 
     public String getEstadoPagoSaldo() {
         return estadoPagoSaldo;
+    }
+
+    public String getQrToken() {
+        return qrToken;
     }
 
     public String getCodigoQrFirmado() {

@@ -7,6 +7,7 @@ import jakarta.persistence.Id;
 
 import jakarta.persistence.Table;
 import jakarta.persistence.Column;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.JoinColumn;
 
@@ -28,7 +29,7 @@ public class Lugar {
 	@Column(name = "fecha_baja")
 	private java.time.LocalDate fechaBaja;
 	
-	@ManyToOne
+	@ManyToOne(fetch = FetchType.EAGER)
 	@JoinColumn(name="codigo_cochera", nullable = false)
 	private Cochera cochera;
 	

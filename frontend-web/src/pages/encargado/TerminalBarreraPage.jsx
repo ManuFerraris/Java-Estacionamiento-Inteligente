@@ -253,7 +253,7 @@ export default function TerminalBarreraPage() {
                   id="inputQrTotem"
                   type="text"
                   className="form-control font-monospace"
-                  placeholder="PATENTE|ID_USUARIO|ID_TIPO|FECHA|FIRMA"
+                  placeholder="Escaneá el Pase QR firmado (Reserva o Mensualista)"
                   value={codigoQR}
                   disabled={bloqueado}
                   onChange={(e) => setCodigoQR(e.target.value)}

@@ -38,7 +38,7 @@ import estacionamiento.repository.mysql.UsuarioRepositoryMySQL;
 import estacionamiento.repository.mysql.VehiculoRepositoryMySQL;
 import estacionamiento.service.*;
 import estacionamiento.util.AppLogger;
-import estacionamiento.util.QrSignatureUtil;
+import estacionamiento.util.QrTokenUtil;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -425,7 +425,14 @@ public class PanelEncargadoServlet extends HttpServlet {
             
             response.sendRedirect(request.getContextPath() + "/panel-encargado" + sufijoRedirect);
             
-        } catch (IllegalArgumentException | SecurityException e) {
+        } catch (SecurityException e) {
+            AppLogger.warn("[PANEL_ENCARGADO] Validación QR o autorización rechazada (acción=" + accion + "): " + e.getMessage());
+            request.getSession().setAttribute("error", e.getMessage());
+            response.sendRedirect(request.getContextPath() + "/panel-encargado" + sufijoRedirect);
+        } catch (IllegalArgumentException e) {
+            if ("registrarIngreso".equals(accion) || "procesarSalida".equals(accion)) {
+                AppLogger.warn("[PANEL_ENCARGADO] Lectura QR rechazada (acción=" + accion + "): " + e.getMessage());
+            }
             request.getSession().setAttribute("error", e.getMessage());
             response.sendRedirect(request.getContextPath() + "/panel-encargado" + sufijoRedirect);
         } catch (Exception e) {
@@ -440,17 +447,20 @@ public class PanelEncargadoServlet extends HttpServlet {
             return false;
         }
         String limpio = codigoQR.trim();
+        if (QrTokenUtil.pareceTokenReserva(limpio)) {
+            return false;
+        }
         return limpio.toUpperCase().startsWith("SUSC|") || !limpio.contains("|");
     }
 
     /**
-     * Permite armar el ReservaId validando la firma HMAC-SHA256 del Pase QR
-     * ("PATENTE|ID_USUARIO|ID_TIPO|FECHA_DESDE|HMAC16") o desde los campos internos de cabina.
+     * Permite armar el ReservaId validando la firma HMAC-SHA256 del token QR compacto
+     * ({@code Base64URL(payload).Base64URL(hmac)}) o desde los campos internos de cabina.
      */
     private ReservaId construirReservaIdDesdeRequest(HttpServletRequest request) {
         String codigoQR = request.getParameter("codigoQR");
         if (codigoQR != null && !codigoQR.trim().isEmpty()) {
-            return QrSignatureUtil.validarYParsearQrReserva(codigoQR);
+            return QrTokenUtil.validarYDecodificar(codigoQR);
         }
 
         // Si no vino por string QR unificado (ej. modal de cobro de excedente en cabina), leemos los inputs individuales

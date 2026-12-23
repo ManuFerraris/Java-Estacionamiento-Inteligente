@@ -157,7 +157,7 @@ public class WebhookMercadoPagoServlet extends HttpServlet {
             if ("payment".equals(eventType) && paymentIdStr != null) {
                 paymentId = Long.parseLong(paymentIdStr);
             } else if ("merchant_order".equals(eventType) && paymentIdStr != null) {
-                System.out.println("[WEBHOOK] Procesando Orden Comercial para extraer el pago asociado...");
+                AppLogger.info("[WEBHOOK] Procesando Orden Comercial para extraer el pago asociado.");
                 MerchantOrderClient orderClient = new MerchantOrderClient();
                 MPRequestOptions options = MPRequestOptions.builder()
                         .accessToken(this.mpAccessToken)

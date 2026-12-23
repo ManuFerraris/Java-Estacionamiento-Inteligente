@@ -54,7 +54,7 @@ import estacionamiento.service.UsuarioService;
 import estacionamiento.util.AppLogger;
 import estacionamiento.util.JsonResponseUtil;
 import estacionamiento.util.JwtUtil;
-import estacionamiento.util.QrSignatureUtil;
+import estacionamiento.util.QrTokenUtil;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -73,6 +73,20 @@ public class EncargadoApiServlet extends HttpServlet {
     private UsuarioService usuarioService;
     private TipoPlanService tipoPlanService;
     private CocheraRepositoryMySQL cocheraRepo;
+
+    public EncargadoApiServlet() {
+    }
+
+    EncargadoApiServlet(
+            AsignacionCocheraService asignacionService,
+            CocheraService cocheraService,
+            ReservaService reservaService,
+            SuscripcionService suscripcionService) {
+        this.asignacionService = asignacionService;
+        this.cocheraService = cocheraService;
+        this.reservaService = reservaService;
+        this.suscripcionService = suscripcionService;
+    }
 
     private static class CuposRequest {
         Integer codigoCochera;
@@ -185,12 +199,15 @@ public class EncargadoApiServlet extends HttpServlet {
             return false;
         }
         String limpio = codigoQR.trim();
+        if (QrTokenUtil.pareceTokenReserva(limpio)) {
+            return false;
+        }
         return limpio.toUpperCase().startsWith("SUSC|") || !limpio.contains("|");
     }
 
     private ReservaId construirReservaId(ReservaOperacionRequest body) {
         if (body.codigoQR != null && !body.codigoQR.trim().isEmpty()) {
-            return QrSignatureUtil.validarYParsearQrReserva(body.codigoQR);
+            return QrTokenUtil.validarYDecodificar(body.codigoQR);
         }
         if (body.patente == null || body.numeroUsuario == null || body.numeroTipoEstadia == null || body.fechaDesde == null) {
             throw new IllegalArgumentException("Debés enviar codigoQR firmado o los datos de la reserva (patente, numeroUsuario, numeroTipoEstadia, fechaDesde).");
@@ -221,8 +238,12 @@ public class EncargadoApiServlet extends HttpServlet {
             }
             JsonResponseUtil.enviarError(response, HttpServletResponse.SC_NOT_FOUND, "Endpoint no encontrado.");
         } catch (SecurityException e) {
+            AppLogger.warn("[API_ENCARGADO] Acceso o firma QR denegada en " + (path != null ? path : "") + ": " + e.getMessage());
             JsonResponseUtil.enviarError(response, HttpServletResponse.SC_FORBIDDEN, e.getMessage());
         } catch (IllegalArgumentException e) {
+            if ("/barrera".equals(path) || (path != null && path.startsWith("/reservas/"))) {
+                AppLogger.warn("[API_ENCARGADO] Lectura QR o parámetro inválido en " + path + ": " + e.getMessage());
+            }
             JsonResponseUtil.enviarError(response, HttpServletResponse.SC_BAD_REQUEST, e.getMessage());
         } catch (Exception e) {
             AppLogger.error("Error en GET /api/v1/encargado" + (path != null ? path : ""), e);
@@ -461,8 +482,12 @@ public class EncargadoApiServlet extends HttpServlet {
 
             JsonResponseUtil.enviarError(response, HttpServletResponse.SC_NOT_FOUND, "Endpoint no encontrado.");
         } catch (SecurityException e) {
+            AppLogger.warn("[API_ENCARGADO] Acceso o firma QR denegada en " + (path != null ? path : "") + ": " + e.getMessage());
             JsonResponseUtil.enviarError(response, HttpServletResponse.SC_FORBIDDEN, e.getMessage());
         } catch (IllegalArgumentException e) {
+            if ("/barrera".equals(path) || (path != null && path.startsWith("/reservas/"))) {
+                AppLogger.warn("[API_ENCARGADO] Lectura QR o parámetro inválido en " + path + ": " + e.getMessage());
+            }
             JsonResponseUtil.enviarError(response, HttpServletResponse.SC_BAD_REQUEST, e.getMessage());
         } catch (Exception e) {
             AppLogger.error("Error en POST /api/v1/encargado" + (path != null ? path : ""), e);
@@ -485,9 +510,11 @@ public class EncargadoApiServlet extends HttpServlet {
             throw new IllegalArgumentException("El tótem nocturno exige escanear un Pase QR firmado válido.");
         }
 
-        boolean esMensualista = "MENSUALISTA".equalsIgnoreCase(body.tipoAcceso)
+        boolean esTokenReserva = QrTokenUtil.pareceTokenReserva(qrBruto);
+        boolean esMensualista = !esTokenReserva && (
+            "MENSUALISTA".equalsIgnoreCase(body.tipoAcceso)
             || qrBruto.toUpperCase().startsWith("SUSC|")
-            || !qrBruto.contains("|");
+            || !qrBruto.contains("|"));
 
         if (esMensualista) {
             // Tótem desatendido: exige firma HMAC-SHA256 estricta (exigirQrFirmado = true)
@@ -505,7 +532,7 @@ public class EncargadoApiServlet extends HttpServlet {
             return;
         }
 
-        ReservaId idReserva = QrSignatureUtil.validarYParsearQrReserva(qrBruto);
+        ReservaId idReserva = QrTokenUtil.validarYDecodificar(qrBruto);
         reservaService.validarReservaPerteneceACochera(idReserva, cochera.getCodigo());
         String patente = idReserva.getPatenteVehiculo();
 
@@ -577,8 +604,12 @@ public class EncargadoApiServlet extends HttpServlet {
             lugarService.actualizarLugarEnCochera(codigoLugar, datos, cochera.getCodigo());
             JsonResponseUtil.enviarOk(response, Map.of("mensaje", "Box #" + codigoLugar + " actualizado correctamente."));
         } catch (SecurityException e) {
+            AppLogger.warn("[API_ENCARGADO] Acceso o firma QR denegada en " + (path != null ? path : "") + ": " + e.getMessage());
             JsonResponseUtil.enviarError(response, HttpServletResponse.SC_FORBIDDEN, e.getMessage());
         } catch (IllegalArgumentException e) {
+            if ("/barrera".equals(path) || (path != null && path.startsWith("/reservas/"))) {
+                AppLogger.warn("[API_ENCARGADO] Lectura QR o parámetro inválido en " + path + ": " + e.getMessage());
+            }
             JsonResponseUtil.enviarError(response, HttpServletResponse.SC_BAD_REQUEST, e.getMessage());
         } catch (Exception e) {
             AppLogger.error("Error en PUT /api/v1/encargado", e);
