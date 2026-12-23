@@ -90,14 +90,24 @@ export default function MisReservasScreen({ navigation, route }) {
     cargarReservas(false);
   }, [cargarReservas]);
 
-  // Si llegamos desde CocherasScreen con una cochera preseleccionada, abrimos el modal
+  // Si llegamos desde CocherasScreen con una cochera preseleccionada o tras crear una reserva
   useEffect(() => {
     if (route?.params?.abrirNuevaReserva) {
       setCocheraPreseleccionadaId(route.params.cocheraPreseleccionadaId ?? null);
       setModalNuevaAbierto(true);
       navigation.setParams({ abrirNuevaReserva: false });
+    } else if (route?.params?.refrescar) {
+      cargarReservas(true);
+      navigation.setParams({ refrescar: false });
     }
-  }, [route?.params?.abrirNuevaReserva, route?.params?.cocheraPreseleccionadaId, route?.params?.ts, navigation]);
+  }, [
+    route?.params?.abrirNuevaReserva,
+    route?.params?.cocheraPreseleccionadaId,
+    route?.params?.refrescar,
+    route?.params?.ts,
+    navigation,
+    cargarReservas,
+  ]);
 
   const pagosPendientes = useMemo(() => {
     const items = [];

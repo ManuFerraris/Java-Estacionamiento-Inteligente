@@ -36,11 +36,12 @@ export function clearStoredToken() {
 }
 
 export class ApiError extends Error {
-  constructor(status, message, retryAfter = null) {
+  constructor(status, message, retryAfter = null, data = null) {
     super(message || 'Ocurrió un error al comunicarse con el servidor.');
     this.name = 'ApiError';
     this.status = status;
     this.retryAfter = retryAfter;
+    this.data = data;
   }
 }
 
@@ -113,7 +114,7 @@ export async function apiFetch(path, options = {}) {
         : response.status === 401
           ? 'Tu sesión expiró o no estás autenticado.'
           : `Error HTTP ${response.status}.`);
-    throw new ApiError(response.status, mensajeError, retryAfter);
+    throw new ApiError(response.status, mensajeError, retryAfter, payload?.data ?? null);
   }
 
   return payload ? payload.data : null;

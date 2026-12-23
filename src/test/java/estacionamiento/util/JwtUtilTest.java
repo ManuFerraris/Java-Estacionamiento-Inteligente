@@ -25,13 +25,24 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mindrot.jbcrypt.BCrypt;
+import org.mockito.ArgumentCaptor;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import estacionamiento.domain.Cochera;
+import estacionamiento.domain.EstadoPago;
+import estacionamiento.domain.PagoSuscripcion;
 import estacionamiento.domain.RolesUsuario;
+import estacionamiento.domain.Suscripcion;
 import estacionamiento.domain.Usuario;
 import estacionamiento.dto.api.ApiResponse;
+import estacionamiento.dto.api.CocheraApiDTO;
 import estacionamiento.filter.ApiCorsFilter;
 import estacionamiento.filter.SeguridadFilter;
+import estacionamiento.repository.PagoSuscripcionRepository;
+import estacionamiento.repository.UsuarioRepository;
+import estacionamiento.service.PagoSuscripcionService;
+import estacionamiento.service.UsuarioService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -279,5 +290,220 @@ class JwtUtilTest {
         filtro.doFilter(reqEnc, resEnc, chainEnc);
         verify(resEnc).setStatus(HttpServletResponse.SC_FORBIDDEN);
         verify(chainEnc, never()).doFilter(reqEnc, resEnc);
+    }
+
+    // 12. SeguridadFilter: nuevas rutas /api/v1/suscripciones/* permitidas para CLIENTE y bloqueadas (403) para otros roles
+    @Test
+    void seguridadFilter_apiV1SuscripcionesRutasNuevas_permitidoParaClienteYDenegadoParaOtroRol() throws Exception {
+        SeguridadFilter filtro = new SeguridadFilter();
+        String tokenCliente = JwtUtil.generarToken(crearUsuarioEjemplo());
+
+        Usuario admin = crearUsuarioEjemplo();
+        admin.setRol(RolesUsuario.ADMIN);
+        String tokenAdmin = JwtUtil.generarToken(admin);
+
+        String[][] rutas = new String[][] {
+            { "GET", "/app/api/v1/suscripciones/planes" },
+            { "POST", "/app/api/v1/suscripciones/cambiar-plan" },
+            { "POST", "/app/api/v1/suscripciones/cancelar-downgrade" },
+            { "POST", "/app/api/v1/suscripciones/pagar-pendiente" }
+        };
+
+        for (String[] ruta : rutas) {
+            String metodo = ruta[0];
+            String uri = ruta[1];
+
+            // CLIENTE -> pasa sin CSRF
+            HttpServletRequest reqOk = mock(HttpServletRequest.class);
+            HttpServletResponse resOk = mock(HttpServletResponse.class);
+            FilterChain chainOk = mock(FilterChain.class);
+            when(reqOk.getRequestURI()).thenReturn(uri);
+            when(reqOk.getContextPath()).thenReturn("/app");
+            when(reqOk.getMethod()).thenReturn(metodo);
+            when(reqOk.getHeader("X-Forwarded-Proto")).thenReturn(null);
+            when(reqOk.getHeader("Authorization")).thenReturn("Bearer " + tokenCliente);
+
+            filtro.doFilter(reqOk, resOk, chainOk);
+            verify(chainOk).doFilter(reqOk, resOk);
+
+            // ADMIN -> 403 Forbidden JSON
+            HttpServletRequest reqDeny = mock(HttpServletRequest.class);
+            HttpServletResponse resDeny = mock(HttpServletResponse.class);
+            FilterChain chainDeny = mock(FilterChain.class);
+            when(reqDeny.getRequestURI()).thenReturn(uri);
+            when(reqDeny.getContextPath()).thenReturn("/app");
+            when(reqDeny.getMethod()).thenReturn(metodo);
+            when(reqDeny.getHeader("X-Forwarded-Proto")).thenReturn(null);
+            when(reqDeny.getHeader("Authorization")).thenReturn("Bearer " + tokenAdmin);
+            when(resDeny.getWriter()).thenReturn(new PrintWriter(new StringWriter()));
+
+            filtro.doFilter(reqDeny, resDeny, chainDeny);
+            verify(resDeny).setStatus(HttpServletResponse.SC_FORBIDDEN);
+            verify(chainDeny, never()).doFilter(reqDeny, resDeny);
+        }
+    }
+
+    // 13. PagoSuscripcionService: obtenerPendienteDeUsuario valida anti-IDOR y estado PENDIENTE
+    @Test
+    void pagoSuscripcionService_obtenerPendienteDeUsuario_validaPertenenciaYEstado() {
+        PagoSuscripcionRepository repo = mock(PagoSuscripcionRepository.class);
+        PagoSuscripcionService service = new PagoSuscripcionService(repo);
+
+        Usuario duenio = crearUsuarioEjemplo(); // numero = 77
+        Suscripcion susc = new Suscripcion();
+        susc.setUsuario(duenio);
+
+        PagoSuscripcion pagoPendiente = new PagoSuscripcion();
+        pagoPendiente.setId(501);
+        pagoPendiente.setSuscripcion(susc);
+        pagoPendiente.setEstado(EstadoPago.PENDIENTE);
+        pagoPendiente.setMonto(new BigDecimal("12000.00"));
+
+        when(repo.buscarPorClave(501)).thenReturn(pagoPendiente);
+
+        // Dueño correcto + PENDIENTE -> OK
+        PagoSuscripcion encontrado = service.obtenerPendienteDeUsuario(501, 77);
+        assertEquals(501, encontrado.getId());
+
+        // Otro usuario (IDOR) -> rechazado
+        assertThrows(IllegalArgumentException.class, () -> service.obtenerPendienteDeUsuario(501, 999));
+
+        // Ya pagado (APROBADO) -> rechazado
+        pagoPendiente.setEstado(EstadoPago.APROBADO);
+        assertThrows(IllegalArgumentException.class, () -> service.obtenerPendienteDeUsuario(501, 77));
+    }
+
+    // 14. SeguridadFilter: PUT /api/v1/auth/perfil y PUT /api/v1/auth/password permitidos para CLIENTE y denegados para otros roles
+    @Test
+    void seguridadFilter_apiV1PerfilYPassword_permitidoParaClienteYDenegadoParaOtroRol() throws Exception {
+        SeguridadFilter filtro = new SeguridadFilter();
+        String tokenCliente = JwtUtil.generarToken(crearUsuarioEjemplo());
+
+        Usuario encargado = crearUsuarioEjemplo();
+        encargado.setRol(RolesUsuario.ENCARGADO);
+        String tokenEncargado = JwtUtil.generarToken(encargado);
+
+        String[] rutas = new String[] {
+            "/app/api/v1/auth/perfil",
+            "/app/api/v1/auth/password"
+        };
+
+        for (String uri : rutas) {
+            // CLIENTE con PUT -> permitido
+            HttpServletRequest reqOk = mock(HttpServletRequest.class);
+            HttpServletResponse resOk = mock(HttpServletResponse.class);
+            FilterChain chainOk = mock(FilterChain.class);
+            when(reqOk.getRequestURI()).thenReturn(uri);
+            when(reqOk.getContextPath()).thenReturn("/app");
+            when(reqOk.getMethod()).thenReturn("PUT");
+            when(reqOk.getHeader("X-Forwarded-Proto")).thenReturn(null);
+            when(reqOk.getHeader("Authorization")).thenReturn("Bearer " + tokenCliente);
+
+            filtro.doFilter(reqOk, resOk, chainOk);
+            verify(chainOk).doFilter(reqOk, resOk);
+
+            // ENCARGADO con PUT -> 403 Forbidden
+            HttpServletRequest reqDeny = mock(HttpServletRequest.class);
+            HttpServletResponse resDeny = mock(HttpServletResponse.class);
+            FilterChain chainDeny = mock(FilterChain.class);
+            when(reqDeny.getRequestURI()).thenReturn(uri);
+            when(reqDeny.getContextPath()).thenReturn("/app");
+            when(reqDeny.getMethod()).thenReturn("PUT");
+            when(reqDeny.getHeader("X-Forwarded-Proto")).thenReturn(null);
+            when(reqDeny.getHeader("Authorization")).thenReturn("Bearer " + tokenEncargado);
+            when(resDeny.getWriter()).thenReturn(new PrintWriter(new StringWriter()));
+
+            filtro.doFilter(reqDeny, resDeny, chainDeny);
+            verify(resDeny).setStatus(HttpServletResponse.SC_FORBIDDEN);
+            verify(chainDeny, never()).doFilter(reqDeny, resDeny);
+
+            // Sin token -> 401 Unauthorized
+            HttpServletRequest reqAnon = mock(HttpServletRequest.class);
+            HttpServletResponse resAnon = mock(HttpServletResponse.class);
+            FilterChain chainAnon = mock(FilterChain.class);
+            when(reqAnon.getRequestURI()).thenReturn(uri);
+            when(reqAnon.getContextPath()).thenReturn("/app");
+            when(reqAnon.getMethod()).thenReturn("PUT");
+            when(reqAnon.getHeader("X-Forwarded-Proto")).thenReturn(null);
+            when(reqAnon.getHeader("Authorization")).thenReturn(null);
+            when(resAnon.getWriter()).thenReturn(new PrintWriter(new StringWriter()));
+
+            filtro.doFilter(reqAnon, resAnon, chainAnon);
+            verify(resAnon).setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            verify(chainAnon, never()).doFilter(reqAnon, resAnon);
+        }
+    }
+
+    // 15. UsuarioService: actualizarDatosPerfilPropio y cambiarContraseniaPropia validan reglas y BCrypt actual
+    @Test
+    void usuarioService_perfilPropioYCambioContrasenia_validaReglasYContraseniaActual() {
+        UsuarioRepository repo = mock(UsuarioRepository.class);
+        UsuarioService service = new UsuarioService(repo);
+
+        String hashInicial = BCrypt.hashpw("ClaveActual123", BCrypt.gensalt(4));
+        Usuario existente = crearUsuarioEjemplo();
+        existente.setMail("manuel@ejemplo.com");
+        existente.setMailRecuperacion("backup@ejemplo.com");
+        existente.setDireccion("Av. Pellegrini 1500");
+        existente.setNumeroTelefono("3415001122");
+        existente.setContrasenia(hashInicial);
+
+        when(repo.buscarPorNumero(77)).thenReturn(existente);
+        when(repo.buscarPorMail("manuel@ejemplo.com")).thenReturn(existente);
+        when(repo.buscarPorNombreUsuario("mrodriguez")).thenReturn(existente);
+
+        // 1) Actualizar datos sin cambiar mail ni clave -> no exige contraseniaActual
+        service.actualizarDatosPerfilPropio(
+            77, "Manuel Editado", "Rodríguez", "3416009988", "Bv. Oroño 800",
+            "manuel@ejemplo.com", "recup2@ejemplo.com", null
+        );
+        ArgumentCaptor<Usuario> captorPerfil = ArgumentCaptor.forClass(Usuario.class);
+        verify(repo).actualizar(org.mockito.ArgumentMatchers.eq(77), captorPerfil.capture());
+        assertEquals("Manuel Editado", captorPerfil.getValue().getNombre());
+        assertEquals("recup2@ejemplo.com", captorPerfil.getValue().getMailRecuperacion());
+        assertEquals(hashInicial, captorPerfil.getValue().getContrasenia());
+
+        // 2) Cambiar mail sin contraseniaActual -> rechazado
+        assertThrows(IllegalArgumentException.class, () ->
+            service.actualizarDatosPerfilPropio(
+                77, "Manuel", "Rodríguez", "3415001122", "Bv. Oroño 800",
+                "nuevo@ejemplo.com", null, ""
+            )
+        );
+
+        // 3) Cambiar contraseña con confirmación distinta -> rechazado
+        assertThrows(IllegalArgumentException.class, () ->
+            service.cambiarContraseniaPropia(77, "ClaveActual123", "NuevaClave999", "OtraClave999")
+        );
+
+        // 4) Cambiar contraseña con contraseña actual errónea -> rechazado
+        assertThrows(IllegalArgumentException.class, () ->
+            service.cambiarContraseniaPropia(77, "ClaveIncorrecta", "NuevaClave999", "NuevaClave999")
+        );
+
+        // 5) Cambiar contraseña correctamente -> actualiza hash BCrypt
+        service.cambiarContraseniaPropia(77, "ClaveActual123", "NuevaClave999", "NuevaClave999");
+        ArgumentCaptor<Usuario> captorClave = ArgumentCaptor.forClass(Usuario.class);
+        verify(repo, org.mockito.Mockito.times(2)).actualizar(org.mockito.ArgumentMatchers.eq(77), captorClave.capture());
+        assertTrue(BCrypt.checkpw("NuevaClave999", captorClave.getValue().getContrasenia()));
+    }
+
+    // 16. CocheraApiDTO: expone latitud y longitud (tanto con valores reales como null)
+    @Test
+    void cocheraApiDto_exponeLatitudYLongitudInclusoSiSonNull() {
+        Cochera conCoords = new Cochera(1, "Cochera Centro", "Mitre 800", "Cubierta");
+        conCoords.setLatitud(-32.94682);
+        conCoords.setLongitud(-60.63932);
+        CocheraApiDTO dtoCon = new CocheraApiDTO(conCoords, 20L, java.util.List.of());
+        assertEquals(-32.94682, dtoCon.getLatitud());
+        assertEquals(-60.63932, dtoCon.getLongitud());
+        String jsonCon = JsonResponseUtil.toJson(ApiResponse.ok(dtoCon));
+        assertTrue(jsonCon.contains("\"latitud\":-32.94682"));
+        assertTrue(jsonCon.contains("\"longitud\":-60.63932"));
+
+        Cochera sinCoords = new Cochera(2, "Cochera Sin GPS", "Sarmiento 1553", "Descubierta");
+        CocheraApiDTO dtoSin = new CocheraApiDTO(sinCoords, 10L, java.util.List.of());
+        assertEquals(null, dtoSin.getLatitud());
+        assertEquals(null, dtoSin.getLongitud());
     }
 }

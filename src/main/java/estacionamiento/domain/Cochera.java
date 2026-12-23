@@ -33,6 +33,12 @@ public class Cochera {
 
 	@Column(name = "cupo_mensualistas", nullable = false)
 	private int cupoMensualistas = 0;
+
+	@Column(name = "latitud", nullable = true)
+	private Double latitud;
+
+	@Column(name = "longitud", nullable = true)
+	private Double longitud;
 	
 	@OneToMany(mappedBy = "cochera", targetEntity = Lugar.class)
 	private List<Lugar> lugares;
@@ -114,6 +120,22 @@ public class Cochera {
 
 	public void setCupoMensualistas(int cupoMensualistas) {
 	    this.cupoMensualistas = Math.max(0, cupoMensualistas);
+	}
+
+	public Double getLatitud() {
+	    return latitud;
+	}
+
+	public void setLatitud(Double latitud) {
+	    this.latitud = latitud;
+	}
+
+	public Double getLongitud() {
+	    return longitud;
+	}
+
+	public void setLongitud(Double longitud) {
+	    this.longitud = longitud;
 	}
 
 	public List<CocheraTipoEstadia> getCuposPorEstadia() {

@@ -22,3 +22,19 @@ export function obtenerPerfilMeApi() {
     auth: true,
   });
 }
+
+export function actualizarPerfilApi(datosPerfil) {
+  return apiFetch('/api/v1/auth/perfil', {
+    method: 'PUT',
+    auth: true,
+    body: datosPerfil,
+  });
+}
+
+export function cambiarContraseniaApi(datosPassword) {
+  return apiFetch('/api/v1/auth/password', {
+    method: 'PUT',
+    auth: true,
+    body: datosPassword,
+  });
+}

@@ -76,4 +76,44 @@ public final class ApiRequests {
 
         public Integer getIdPago() { return idPago; }
     }
+
+    public static class CambiarPlanRequest {
+        private Integer codigoPlan;
+
+        public Integer getCodigoPlan() { return codigoPlan; }
+    }
+
+    public static class PagarSuscripcionPendienteRequest {
+        private Integer idPagoSuscripcion;
+
+        public Integer getIdPagoSuscripcion() { return idPagoSuscripcion; }
+    }
+
+    public static class ActualizarPerfilRequest {
+        private String nombre;
+        private String apellido;
+        private String numeroTelefono;
+        private String direccion;
+        private String mail;
+        private String mailRecuperacion;
+        private String contraseniaActual;
+
+        public String getNombre() { return nombre; }
+        public String getApellido() { return apellido; }
+        public String getNumeroTelefono() { return numeroTelefono; }
+        public String getDireccion() { return direccion; }
+        public String getMail() { return mail; }
+        public String getMailRecuperacion() { return mailRecuperacion; }
+        public String getContraseniaActual() { return contraseniaActual; }
+    }
+
+    public static class CambiarContraseniaRequest {
+        private String contraseniaActual;
+        private String nuevaContrasenia;
+        private String confirmarContrasenia;
+
+        public String getContraseniaActual() { return contraseniaActual; }
+        public String getNuevaContrasenia() { return nuevaContrasenia; }
+        public String getConfirmarContrasenia() { return confirmarContrasenia; }
+    }
 }

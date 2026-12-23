@@ -28,7 +28,7 @@ public class SeguridadFilter implements Filter {
         + "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
         + "font-src 'self' https://cdn.jsdelivr.net data:; "
         + "img-src 'self' data: https:; "
-        + "connect-src 'self' https://api.mercadopago.com https://cdn.jsdelivr.net; "
+        + "connect-src 'self' https://api.mercadopago.com https://cdn.jsdelivr.net https://apis.datos.gob.ar https://nominatim.openstreetmap.org; "
         + "frame-ancestors 'none'; "
         + "base-uri 'self'; "
         + "form-action 'self' https://www.mercadopago.com.ar https://sandbox.mercadopago.com.ar;";
@@ -321,15 +321,7 @@ public class SeguridadFilter implements Filter {
             return;
         }
 
-        boolean esRutaClienteApiV1 =
-                ("/api/v1/vehiculos".equals(path) && ("GET".equalsIgnoreCase(method) || "POST".equalsIgnoreCase(method)))
-                || (path.startsWith("/api/v1/vehiculos/") && "DELETE".equalsIgnoreCase(method))
-                || ("/api/v1/reservas".equals(path) && ("GET".equalsIgnoreCase(method) || "POST".equalsIgnoreCase(method)))
-                || ("/api/v1/reservas/cancelar".equals(path) && "POST".equalsIgnoreCase(method))
-                || ("/api/v1/reservas/pagar-pendiente".equals(path) && "POST".equalsIgnoreCase(method))
-                || ("/api/v1/suscripciones/mi-plan".equals(path) && "GET".equalsIgnoreCase(method));
-
-        if (esRutaClienteApiV1) {
+        if (esRutaClienteApiV1(path, method)) {
             if (claims.getRol() == RolesUsuario.CLIENTE) {
                 chain.doFilter(req, res);
             } else {
@@ -339,6 +331,139 @@ public class SeguridadFilter implements Filter {
             return;
         }
 
+        if (esRutaOficinaApiV1(path, method)) {
+            if (claims.getRol() == RolesUsuario.ADMIN || claims.getRol() == RolesUsuario.TRABAJADOR) {
+                chain.doFilter(req, res);
+            } else {
+                JsonResponseUtil.enviarError(res, HttpServletResponse.SC_FORBIDDEN,
+                    "Este endpoint está reservado para personal de oficina (ADMIN o TRABAJADOR).");
+            }
+            return;
+        }
+
+        if (esRutaEncargadoApiV1(path, method)) {
+            if (claims.getRol() == RolesUsuario.ADMIN || claims.getRol() == RolesUsuario.ENCARGADO) {
+                chain.doFilter(req, res);
+            } else {
+                JsonResponseUtil.enviarError(res, HttpServletResponse.SC_FORBIDDEN,
+                    "Este endpoint está reservado para encargados de cochera o administradores.");
+            }
+            return;
+        }
+
+        if (esRutaAdminApiV1(path, method)) {
+            if (claims.getRol() == RolesUsuario.ADMIN) {
+                chain.doFilter(req, res);
+            } else {
+                JsonResponseUtil.enviarError(res, HttpServletResponse.SC_FORBIDDEN,
+                    "Este endpoint es exclusivo para cuentas con rol ADMIN.");
+            }
+            return;
+        }
+
         JsonResponseUtil.enviarError(res, HttpServletResponse.SC_FORBIDDEN, "Acceso denegado.");
+    }
+
+    private boolean esRutaClienteApiV1(String path, String method) {
+        return ("/api/v1/auth/perfil".equals(path) && "PUT".equalsIgnoreCase(method))
+                || ("/api/v1/auth/password".equals(path) && "PUT".equalsIgnoreCase(method))
+                || ("/api/v1/vehiculos".equals(path) && ("GET".equalsIgnoreCase(method) || "POST".equalsIgnoreCase(method)))
+                || (path.startsWith("/api/v1/vehiculos/") && "DELETE".equalsIgnoreCase(method))
+                || ("/api/v1/reservas".equals(path) && ("GET".equalsIgnoreCase(method) || "POST".equalsIgnoreCase(method)))
+                || ("/api/v1/reservas/cancelar".equals(path) && "POST".equalsIgnoreCase(method))
+                || ("/api/v1/reservas/pagar-pendiente".equals(path) && "POST".equalsIgnoreCase(method))
+                || ("/api/v1/suscripciones/mi-plan".equals(path) && "GET".equalsIgnoreCase(method))
+                || ("/api/v1/suscripciones/planes".equals(path) && "GET".equalsIgnoreCase(method))
+                || ("/api/v1/suscripciones/cambiar-plan".equals(path) && "POST".equalsIgnoreCase(method))
+                || ("/api/v1/suscripciones/cancelar-downgrade".equals(path) && "POST".equalsIgnoreCase(method))
+                || ("/api/v1/suscripciones/pagar-pendiente".equals(path) && "POST".equalsIgnoreCase(method));
+    }
+
+    private boolean esRutaOficinaApiV1(String path, String method) {
+        boolean isGet = "GET".equalsIgnoreCase(method);
+        boolean isPost = "POST".equalsIgnoreCase(method);
+        boolean isPut = "PUT".equalsIgnoreCase(method);
+        boolean isDelete = "DELETE".equalsIgnoreCase(method);
+
+        // Usuarios y asignaciones de encargado
+        if ("/api/v1/oficina/usuarios".equals(path) && (isGet || isPost)) return true;
+        if (path.matches("^/api/v1/oficina/usuarios/\\d+$") && isPut) return true;
+        if (path.matches("^/api/v1/oficina/usuarios/\\d+/(baja|alta)$") && isPost) return true;
+        if (("/api/v1/oficina/usuarios/asignaciones".equals(path)
+                || "/api/v1/oficina/usuarios/asignaciones/finalizar".equals(path)) && isPost) return true;
+
+        // Cocheras
+        if ("/api/v1/oficina/cocheras".equals(path) && (isGet || isPost)) return true;
+        if (path.matches("^/api/v1/oficina/cocheras/\\d+$") && isPut) return true;
+        if (path.matches("^/api/v1/oficina/cocheras/\\d+/(baja|alta)$") && isPost) return true;
+
+        // Lugares
+        if ("/api/v1/oficina/lugares".equals(path) && (isGet || isPost)) return true;
+        if (path.matches("^/api/v1/oficina/lugares/\\d+$") && isPut) return true;
+        if (path.matches("^/api/v1/oficina/lugares/\\d+/(baja|alta)$") && isPost) return true;
+
+        // Catálogos: tipos-estadia, tipos-vehiculo, tipos-plan, beneficios
+        if ("/api/v1/oficina/tipos-estadia".equals(path) && (isGet || isPost)) return true;
+        if (path.matches("^/api/v1/oficina/tipos-estadia/\\d+$") && (isPut || isDelete)) return true;
+
+        if ("/api/v1/oficina/tipos-vehiculo".equals(path) && (isGet || isPost)) return true;
+        if (path.matches("^/api/v1/oficina/tipos-vehiculo/\\d+$") && (isPut || isDelete)) return true;
+
+        if ("/api/v1/oficina/tipos-plan".equals(path) && (isGet || isPost)) return true;
+        if (path.matches("^/api/v1/oficina/tipos-plan/\\d+$") && isPut) return true;
+        if (path.matches("^/api/v1/oficina/tipos-plan/\\d+/(baja|alta)$") && isPost) return true;
+
+        if ("/api/v1/oficina/beneficios".equals(path) && (isGet || isPost)) return true;
+        if (path.matches("^/api/v1/oficina/beneficios/\\d+/\\d+$") && isPut) return true;
+        if (path.matches("^/api/v1/oficina/beneficios/\\d+/\\d+/(baja|alta)$") && isPost) return true;
+
+        // Precios históricos (por plan y por tipo de vehículo)
+        if ("/api/v1/oficina/precios-historicos".equals(path) && isGet) return true;
+        if (("/api/v1/oficina/precios-historicos/planes".equals(path)
+                || "/api/v1/oficina/precios-historicos/vehiculos".equals(path))
+                && (isGet || isPost || isPut || isDelete)) return true;
+
+        // Suscripciones y pagos de suscripciones
+        if ("/api/v1/oficina/suscripciones".equals(path) && (isGet || isPost)) return true;
+        if (("/api/v1/oficina/suscripciones/cancelar".equals(path)
+                || "/api/v1/oficina/suscripciones/cancelar-downgrade".equals(path)) && isPost) return true;
+
+        if ("/api/v1/oficina/pagos-suscripciones".equals(path) && isGet) return true;
+        if (path.matches("^/api/v1/oficina/pagos-suscripciones/\\d+/(cobrar|anular)$") && isPost) return true;
+
+        return false;
+    }
+
+    private boolean esRutaEncargadoApiV1(String path, String method) {
+        boolean isGet = "GET".equalsIgnoreCase(method);
+        boolean isPost = "POST".equalsIgnoreCase(method);
+        boolean isPut = "PUT".equalsIgnoreCase(method);
+
+        if ("/api/v1/encargado/panel".equals(path) && isGet) return true;
+        if ("/api/v1/encargado/cupos".equals(path) && isPost) return true;
+        if ("/api/v1/encargado/mensualistas".equals(path) && isPost) return true;
+        if ("/api/v1/encargado/lugares".equals(path) && isPost) return true;
+        if (path.matches("^/api/v1/encargado/lugares/\\d+$") && isPut) return true;
+        if (path.matches("^/api/v1/encargado/lugares/\\d+/baja$") && isPost) return true;
+        if (("/api/v1/encargado/reservas/ingreso".equals(path)
+                || "/api/v1/encargado/reservas/salida".equals(path)
+                || "/api/v1/encargado/reservas/cobrar-manual".equals(path)
+                || "/api/v1/encargado/reservas/qr-mp".equals(path)
+                || "/api/v1/encargado/reservas/liberar-mp".equals(path)) && isPost) return true;
+        if (path.matches("^/api/v1/encargado/pagos/\\d+/estado$") && isGet) return true;
+        if ("/api/v1/encargado/barrera".equals(path) && isPost) return true;
+        if ("/api/v1/encargado/barrera/verificar-pago".equals(path) && isGet) return true;
+
+        return false;
+    }
+
+    private boolean esRutaAdminApiV1(String path, String method) {
+        if (!"GET".equalsIgnoreCase(method)) {
+            return false;
+        }
+        return "/api/v1/admin/reportes".equals(path)
+                || "/api/v1/admin/reportes/demanda".equals(path)
+                || "/api/v1/admin/reportes/financiero".equals(path)
+                || "/api/v1/admin/padron-morosidad".equals(path);
     }
 }

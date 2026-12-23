@@ -1,12 +1,11 @@
 import { useState } from 'react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { obtenerRutaInicioPorRol } from '../components/RoleRoute';
 import { useAuth } from '../context/AuthContext';
 
 export default function LoginPage() {
-  const { estaAutenticado, login } = useAuth();
+  const { estaAutenticado, usuario, login } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
-  const destino = location.state?.from?.pathname || '/panel';
 
   const [nombreUsuario, setNombreUsuario] = useState('');
   const [contrasenia, setContrasenia] = useState('');
@@ -14,7 +13,7 @@ export default function LoginPage() {
   const [error, setError] = useState('');
 
   if (estaAutenticado) {
-    return <Navigate to="/panel" replace />;
+    return <Navigate to={obtenerRutaInicioPorRol(usuario?.rol)} replace />;
   }
 
   const handleSubmit = async (e) => {
@@ -23,8 +22,8 @@ export default function LoginPage() {
     setEnviando(true);
 
     try {
-      await login({ nombreUsuario: nombreUsuario.trim(), contrasenia });
-      navigate(destino, { replace: true });
+      const data = await login({ nombreUsuario: nombreUsuario.trim(), contrasenia });
+      navigate(obtenerRutaInicioPorRol(data?.usuario?.rol), { replace: true });
     } catch (err) {
       if (err.status === 429) {
         setError(

@@ -1,4 +1,4 @@
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -11,8 +11,10 @@ import CocherasScreen from '../screens/CocherasScreen';
 import MisReservasScreen from '../screens/MisReservasScreen';
 import MisVehiculosScreen from '../screens/MisVehiculosScreen';
 import MiPlanScreen from '../screens/MiPlanScreen';
+import PerfilScreen from '../screens/PerfilScreen';
 
 const AuthStack = createNativeStackNavigator();
+const AppStack = createNativeStackNavigator();
 const MainTab = createBottomTabNavigator();
 
 function AuthNavigator() {
@@ -39,12 +41,41 @@ function AuthNavigator() {
 }
 
 function MainTabsNavigator() {
+  const { logout } = useAuth();
+
+  const confirmarLogout = () => {
+    Alert.alert('Cerrar sesión', '¿Querés cerrar tu sesión en este dispositivo?', [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Salir', style: 'destructive', onPress: () => logout() },
+    ]);
+  };
+
   return (
     <MainTab.Navigator
-      screenOptions={({ route }) => ({
+      screenOptions={({ route, navigation }) => ({
         headerStyle: { backgroundColor: COLORS.primary },
         headerTintColor: '#ffffff',
         headerTitleStyle: { fontWeight: '700' },
+        headerRight: () => (
+          <View style={styles.headerActions}>
+            <Pressable
+              style={styles.headerIconBtn}
+              hitSlop={8}
+              onPress={() => navigation.navigate('Perfil')}
+              accessibilityLabel="Mi Perfil"
+            >
+              <Ionicons name="person-circle-outline" size={26} color="#ffffff" />
+            </Pressable>
+            <Pressable
+              style={styles.headerIconBtn}
+              hitSlop={8}
+              onPress={confirmarLogout}
+              accessibilityLabel="Cerrar Sesión"
+            >
+              <Ionicons name="log-out-outline" size={23} color={COLORS.gold} />
+            </Pressable>
+          </View>
+        ),
         tabBarActiveTintColor: COLORS.primary,
         tabBarInactiveTintColor: COLORS.textMuted,
         tabBarStyle: {
@@ -57,7 +88,7 @@ function MainTabsNavigator() {
         tabBarIcon: ({ focused, color, size }) => {
           let iconName = 'ellipse';
           if (route.name === 'Cocheras') {
-            iconName = focused ? 'business' : 'business-outline';
+            iconName = focused ? 'map' : 'map-outline';
           } else if (route.name === 'Reservas') {
             iconName = focused ? 'qr-code' : 'qr-code-outline';
           } else if (route.name === 'Vehiculos') {
@@ -93,6 +124,29 @@ function MainTabsNavigator() {
   );
 }
 
+function AuthenticatedNavigator() {
+  return (
+    <AppStack.Navigator
+      screenOptions={{
+        headerStyle: { backgroundColor: COLORS.primary },
+        headerTintColor: '#ffffff',
+        headerTitleStyle: { fontWeight: '700' },
+      }}
+    >
+      <AppStack.Screen
+        name="MainTabs"
+        component={MainTabsNavigator}
+        options={{ headerShown: false }}
+      />
+      <AppStack.Screen
+        name="Perfil"
+        component={PerfilScreen}
+        options={{ title: 'Mi Perfil' }}
+      />
+    </AppStack.Navigator>
+  );
+}
+
 export default function RootNavigator() {
   const { estaAutenticado, cargando } = useAuth();
 
@@ -109,12 +163,22 @@ export default function RootNavigator() {
 
   return (
     <NavigationContainer>
-      {estaAutenticado ? <MainTabsNavigator /> : <AuthNavigator />}
+      {estaAutenticado ? <AuthenticatedNavigator /> : <AuthNavigator />}
     </NavigationContainer>
   );
 }
 
 const styles = StyleSheet.create({
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginRight: 12,
+  },
+  headerIconBtn: {
+    padding: 4,
+    borderRadius: 999,
+  },
   splash: {
     flex: 1,
     backgroundColor: COLORS.primary,

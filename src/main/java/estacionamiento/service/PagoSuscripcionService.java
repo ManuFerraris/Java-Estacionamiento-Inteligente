@@ -68,6 +68,28 @@ public class PagoSuscripcionService {
                 .filter(pago -> pago.getEstado() == EstadoPago.PENDIENTE)
                 .toList();
     }
+
+    /**
+     * Valida pertenencia (anti-IDOR) y estado PENDIENTE antes de generar un link de pago.
+     */
+    public PagoSuscripcion obtenerPendienteDeUsuario(Integer idPagoSuscripcion, Integer idUsuario) {
+        if (idPagoSuscripcion == null || idPagoSuscripcion <= 0) {
+            throw new IllegalArgumentException("Debe indicar un comprobante de suscripción válido.");
+        }
+        if (idUsuario == null || idUsuario <= 0) {
+            throw new IllegalArgumentException("Usuario autenticado inválido.");
+        }
+        PagoSuscripcion pago = buscarComprobanteValidado(idPagoSuscripcion);
+        if (pago.getSuscripcion() == null
+                || pago.getSuscripcion().getUsuario() == null
+                || !idUsuario.equals(pago.getSuscripcion().getUsuario().getNumero())) {
+            throw new IllegalArgumentException("No tenés permisos para abonar el comprobante solicitado.");
+        }
+        if (pago.getEstado() != EstadoPago.PENDIENTE) {
+            throw new IllegalArgumentException("El comprobante seleccionado ya no se encuentra pendiente de pago.");
+        }
+        return pago;
+    }
     
     public void registrarCobroMercadoPago(Integer idPagoSuscripcion, String idTransaccionMp) {
     	System.out.println("   -> [SERVICIO] Entrando a actualizar comprobante ID: " + idPagoSuscripcion);
